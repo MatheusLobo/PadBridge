@@ -46,10 +46,10 @@ public sealed class DsuServer : IDisposable
     public string? Error { get; private set; }
 
     /// <summary>
-    /// Do SDL para o DSU. No SDL, yaw positivo é girar para a esquerda; os emuladores esperam o contrário
-    /// (testado no 8BitDo Ultimate 2: virar para a direita mirava para a esquerda).
+    /// Do SDL para o DSU (pitch, yaw, roll). O roll do SDL tem o sinal oposto ao que os emuladores esperam
+    /// (testado no 8BitDo Ultimate 2: inclinar como volante para a direita mirava para a esquerda).
     /// </summary>
-    public static readonly Vector3 SdlToDsuGyro = new(1, -1, 1);
+    public static readonly Vector3 SdlToDsuGyro = new(1, 1, -1);
 
     /// <summary>Sinal de cada eixo (1 ou -1) por cima da conversão: as opções de inverter do usuário.</summary>
     public Vector3 GyroSign { get; set; } = new(1, 1, 1);

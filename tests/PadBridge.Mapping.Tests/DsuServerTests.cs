@@ -106,7 +106,7 @@ public class DsuServerTests
         Assert.Equal(123_456ul, BinaryPrimitives.ReadUInt64LittleEndian(data.AsSpan(68)));
         Assert.Equal(-1f, BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(80)), 3);    // acel. Y (sinal padrão -1)
         Assert.Equal(180f, BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(88)), 2);   // pitch em graus/s
-        Assert.Equal(-90f, BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(96)), 2);   // roll
+        Assert.Equal(90f, BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(96)), 2);    // roll (sinal do SDL invertido)
     }
 
     [Fact]
@@ -121,14 +121,14 @@ public class DsuServerTests
     }
 
     [Fact]
-    public void Gyro_yaw_is_flipped_from_sdl_and_user_signs_apply_on_top()
+    public void Gyro_roll_is_flipped_from_sdl_and_user_signs_apply_on_top()
     {
         using var dsu = new DsuServer();
         var rad = new System.Numerics.Vector3(1, 1, 1);
         var deg = dsu.GyroDegrees(rad);
-        Assert.True(deg.X > 0 && deg.Y < 0 && deg.Z > 0);
+        Assert.True(deg.X > 0 && deg.Y > 0 && deg.Z < 0);
         dsu.GyroSign = new System.Numerics.Vector3(-1, -1, -1);
         deg = dsu.GyroDegrees(rad);
-        Assert.True(deg.X < 0 && deg.Y > 0 && deg.Z < 0);
+        Assert.True(deg.X < 0 && deg.Y < 0 && deg.Z > 0);
     }
 }
