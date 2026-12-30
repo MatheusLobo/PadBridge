@@ -314,6 +314,28 @@ public sealed class AppHost : IDisposable
         float v = Settings.GyroInvertVertical ? -1 : 1;
         Dsu.GyroSign = Settings.DsuGyroSign.ToVector() * new System.Numerics.Vector3(v, h, h);
         Dsu.AccelSign = Settings.DsuAccelSign.ToVector();
+        Dsu.GyroBias = Settings.GyroBias.ToVector();
+        Dsu.GyroScale = Math.Clamp(Settings.GyroSensitivity, MinGyroSensitivity, MaxGyroSensitivity);
+    }
+
+    public const float MinGyroSensitivity = 0.25f, MaxGyroSensitivity = 3f;
+
+    /// <summary>Muda a sensibilidade na hora; <paramref name="save"/> grava no settings.json.</summary>
+    public void SetGyroSensitivity(float value, bool save)
+    {
+        Settings.GyroSensitivity = Math.Clamp(value, MinGyroSensitivity, MaxGyroSensitivity);
+        Dsu.GyroScale = Settings.GyroSensitivity;
+        if (save) SaveSettings();
+    }
+
+    /// <summary>Grava o desvio medido com o controle parado (rad/s, eixos do SDL).</summary>
+    public void SetGyroBias(System.Numerics.Vector3 bias)
+    {
+        Settings.GyroBias = new AxisValues(bias.X, bias.Y, bias.Z);
+        Dsu.GyroBias = bias;
+        SaveSettings();
+        Log.Info($"Giroscópio calibrado: desvio {bias.X * 57.3f:0.00} {bias.Y * 57.3f:0.00} {bias.Z * 57.3f:0.00} °/s");
+        RaiseChanged();
     }
 
     public void SetGyroInvert(bool horizontal, bool vertical)

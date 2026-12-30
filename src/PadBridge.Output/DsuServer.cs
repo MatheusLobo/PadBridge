@@ -55,8 +55,15 @@ public sealed class DsuServer : IDisposable
     public Vector3 GyroSign { get; set; } = new(1, 1, 1);
     public Vector3 AccelSign { get; set; } = new(-1, -1, -1);
 
+    /// <summary>Desvio do giroscópio parado (rad/s, eixos do SDL), medido pela calibração e descontado.</summary>
+    public Vector3 GyroBias { get; set; }
+
+    /// <summary>Multiplicador de sensibilidade (1 = como o controle mede).</summary>
+    public float GyroScale { get; set; } = 1f;
+
     /// <summary>Giroscópio em graus/s exatamente como sai para os emuladores (pitch, yaw, roll).</summary>
-    public Vector3 GyroDegrees(Vector3 gyroRadPerSec) => gyroRadPerSec * (180f / MathF.PI) * SdlToDsuGyro * GyroSign;
+    public Vector3 GyroDegrees(Vector3 gyroRadPerSec) =>
+        (gyroRadPerSec - GyroBias) * (180f / MathF.PI) * SdlToDsuGyro * GyroSign * GyroScale;
 
     public int ClientCount
     {

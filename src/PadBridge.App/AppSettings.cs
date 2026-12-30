@@ -26,12 +26,21 @@ public sealed class AppSettings
     public bool GyroInvertHorizontal { get; set; }
     /// <summary>Giroscópio: para cima vira para baixo, como em jogo de avião (pitch).</summary>
     public bool GyroInvertVertical { get; set; }
+    /// <summary>Sensibilidade do giroscópio enviado aos emuladores (0,25× a 3×).</summary>
+    public float GyroSensitivity { get; set; } = 1f;
+    /// <summary>Desvio do giroscópio parado, em rad/s (eixos do SDL), medido em "Calibrar".</summary>
+    public AxisValues GyroBias { get; set; } = new(0, 0, 0);
     /// <summary>Ajuste fino por eixo (1 ou -1), aplicado junto com as opções de inverter. Avançado.</summary>
     public AxisSigns DsuGyroSign { get; set; } = new(1, 1, 1);
     public AxisSigns DsuAccelSign { get; set; } = new(-1, -1, -1);
 
     public static AppSettings Load() => Json.Load<AppSettings>(AppPaths.Settings) ?? new AppSettings();
     public void Save() => Json.Save(AppPaths.Settings, this);
+}
+
+public sealed record AxisValues(float X, float Y, float Z)
+{
+    public System.Numerics.Vector3 ToVector() => new(X, Y, Z);
 }
 
 public sealed record AxisSigns(float X, float Y, float Z)

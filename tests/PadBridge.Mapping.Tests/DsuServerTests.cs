@@ -131,4 +131,14 @@ public class DsuServerTests
         deg = dsu.GyroDegrees(rad);
         Assert.True(deg.X < 0 && deg.Y < 0 && deg.Z > 0);
     }
+
+    [Fact]
+    public void Gyro_bias_is_subtracted_and_scale_multiplies()
+    {
+        using var dsu = new DsuServer { GyroBias = new Vector3(0.1f, 0, 0), GyroScale = 2f };
+        var deg = dsu.GyroDegrees(new Vector3(0.1f, 0, 0));
+        Assert.Equal(0f, deg.X, 3);
+        deg = dsu.GyroDegrees(new Vector3(0.1f + MathF.PI, 0, 0));
+        Assert.Equal(360f, deg.X, 2);
+    }
 }

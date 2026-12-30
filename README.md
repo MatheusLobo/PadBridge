@@ -71,7 +71,7 @@ O app restaura o controle sozinho ao fechar, ao mudar para o modo teclado e na p
 2. No emulador, ative a entrada de movimento **DSU / Cemuhook / UDP** com o servidor `127.0.0.1` e a porta `26760`. No Cemu, Ryujinx e Dolphin, isso fica nas configurações de controle.
 3. Os botões podem vir tanto do Xbox 360 virtual quanto do próprio DSU.
 
-Se o movimento sair invertido, marque **Inverter lados** ou **Inverter cima/baixo** no painel Movimento (útil em jogos de avião). Para um ajuste fino por eixo, há `dsuGyroSign` e `dsuAccelSign` (cada eixo `1` ou `-1`) no `settings.json`. A porta fica em `dsuPort`. Não deixe dois servidores DSU abertos ao mesmo tempo, como DS4Windows ou BetterJoy: eles disputam a mesma porta.
+No painel Movimento também dá para ajustar a **Sensibilidade** (0,25× a 3×) e **Calibrar**: deixe o controle parado numa mesa e clique; em 3 segundos o app mede o desvio do giroscópio e passa a descontá-lo, para a mira não andar sozinha. Se o movimento sair invertido, marque **Inverter lados** ou **Inverter cima/baixo** no painel Movimento (útil em jogos de avião). Para um ajuste fino por eixo, há `dsuGyroSign` e `dsuAccelSign` (cada eixo `1` ou `-1`) no `settings.json`. A porta fica em `dsuPort`. Não deixe dois servidores DSU abertos ao mesmo tempo, como DS4Windows ou BetterJoy: eles disputam a mesma porta.
 
 ## Onde ficam os arquivos
 

@@ -36,6 +36,10 @@ public partial class MainWindow : FluentWindow
     private Ellipse? _tiltDot;
     private TextBlock? _motionStatus;
     private CheckBox? _invertH, _invertV;
+    private Slider? _sensitivity;
+    private TextBlock? _sensitivityText, _calStatus;
+    private Button? _calButton;
+    private DispatcherTimer? _calTimer, _sensSaveTimer;
     private const double GyroBarHalf = 62;
     private bool _updating;
     private bool _refreshQueued;
@@ -60,6 +64,8 @@ public partial class MainWindow : FluentWindow
         Closed += (_, _) =>
         {
             _timer.Stop();
+            _calTimer?.Stop();
+            if (_sensSaveTimer?.IsEnabled == true) { _sensSaveTimer.Stop(); _host.SetGyroSensitivity((float)_sensitivity!.Value, save: true); }
             _host.StateChanged -= OnHostChanged;
         };
     }
@@ -158,6 +164,47 @@ public partial class MainWindow : FluentWindow
         inverts.Children.Add(_invertV);
         bars.Children.Add(inverts);
 
+        // Sensibilidade: multiplica o que sai para os emuladores.
+        var sensRow = new DockPanel { Margin = new Thickness(0, 6, 0, 0), ToolTip = "Quanto a mira anda para cada movimento do controle. 1× é o valor medido pelo controle." };
+        var sensLabel = new TextBlock { Text = "Sensibilidade", FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+        _sensitivityText = new TextBlock { Width = 40, FontSize = 12, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        DockPanel.SetDock(sensLabel, Dock.Left);
+        DockPanel.SetDock(_sensitivityText, Dock.Right);
+        _sensitivity = new Slider
+        {
+            Minimum = AppHost.MinGyroSensitivity, Maximum = AppHost.MaxGyroSensitivity,
+            SmallChange = 0.05, LargeChange = 0.25, TickFrequency = 0.05, IsSnapToTickEnabled = true,
+            VerticalAlignment = VerticalAlignment.Center,
+            Value = _host.Settings.GyroSensitivity,
+        };
+        _sensitivityText.Text = $"{_sensitivity.Value:0.00}×";
+        _sensSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+        _sensSaveTimer.Tick += (_, _) => { _sensSaveTimer.Stop(); _host.SetGyroSensitivity((float)_sensitivity.Value, save: true); };
+        _sensitivity.ValueChanged += (_, e) =>
+        {
+            _sensitivityText.Text = $"{e.NewValue:0.00}×";
+            if (_updating) return;
+            _host.SetGyroSensitivity((float)e.NewValue, save: false);
+            _sensSaveTimer.Stop();
+            _sensSaveTimer.Start();
+        };
+        sensRow.Children.Add(sensLabel);
+        sensRow.Children.Add(_sensitivityText);
+        sensRow.Children.Add(_sensitivity);
+        bars.Children.Add(sensRow);
+
+        // Calibrar: mede o desvio com o controle parado e desconta (a mira para de "andar sozinha").
+        var calRow = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
+        _calButton = new Button { Content = "Calibrar", Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = SymbolRegular.Target24 }, Padding = new Thickness(10, 4, 10, 4),
+            ToolTip = "Deixe o controle parado numa mesa e clique. Leva 3 segundos." };
+        _calButton.Click += (_, _) => StartGyroCalibration();
+        DockPanel.SetDock(_calButton, Dock.Left);
+        _calStatus = new TextBlock { FontSize = 11, Opacity = 0.75, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+        calRow.Children.Add(_calButton);
+        calRow.Children.Add(_calStatus);
+        bars.Children.Add(calRow);
+        ShowCalibrationState();
+
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
@@ -200,6 +247,61 @@ public partial class MainWindow : FluentWindow
             : device.HasGyro != true ? "Este controle não informa giroscópio no modo atual."
             : _host.Dsu.IsRunning ? $"Enviando aos emuladores (DSU 127.0.0.1:{_host.Dsu.Port}) · {_host.Dsu.ClientCount} conectado(s)"
             : "Para usar nos emuladores, escolha a saída \"Switch Pro + giroscópio (DSU)\".";
+    }
+
+    private void ShowCalibrationState()
+    {
+        if (_calStatus is null) return;
+        var b = _host.Settings.GyroBias;
+        _calStatus.Text = b.X == 0 && b.Y == 0 && b.Z == 0 ? "Não calibrado" : "Calibrado";
+    }
+
+    /// <summary>1 s para soltar o controle, 2 s medindo. Se ele mexer, não grava.</summary>
+    private void StartGyroCalibration()
+    {
+        if (_calStatus is null || _calButton is null || _calTimer is not null) return;
+        if (_host.ActiveDevice?.HasGyro != true || !_host.DeviceConnected)
+        {
+            _calStatus.Text = "Ligue o controle primeiro.";
+            return;
+        }
+        var samples = new List<System.Numerics.Vector3>();
+        var start = DateTime.UtcNow;
+        _calButton.IsEnabled = false;
+        _calTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(20) };
+        _calTimer.Tick += (_, _) =>
+        {
+            double t = (DateTime.UtcNow - start).TotalSeconds;
+            if (t < 1)
+            {
+                _calStatus.Text = "Solte o controle numa mesa…";
+                return;
+            }
+            if (t < 3)
+            {
+                if (_host.LatestSnapshot is { } s) samples.Add(s.Gyro);
+                _calStatus.Text = $"Medindo… {3 - t:0}";
+                return;
+            }
+            _calTimer!.Stop();
+            _calTimer = null;
+            _calButton.IsEnabled = true;
+            if (samples.Count < 10)
+            {
+                _calStatus.Text = "Sem leitura do giroscópio. Tente de novo.";
+                return;
+            }
+            var mean = samples.Aggregate(System.Numerics.Vector3.Zero, (a, v) => a + v) / samples.Count;
+            float spread = samples.Max(v => (v - mean).Length());
+            if (spread > 0.06f)   // ~3,4 °/s: o controle se mexeu
+            {
+                _calStatus.Text = "O controle se mexeu. Deixe parado e tente de novo.";
+                return;
+            }
+            _host.SetGyroBias(mean);
+            _calStatus.Text = $"Calibrado (desvio de {mean.Length() * 180 / MathF.PI:0.0}°/s corrigido)";
+        };
+        _calTimer.Start();
     }
 
     private Border GroupBorder(string title, UIElement content)
@@ -348,6 +450,7 @@ public partial class MainWindow : FluentWindow
             DiagCheck.IsChecked = _host.Settings.ShowDiagnostics;
             if (_invertH is not null) _invertH.IsChecked = _host.Settings.GyroInvertHorizontal;
             if (_invertV is not null) _invertV.IsChecked = _host.Settings.GyroInvertVertical;
+            if (_sensitivity is not null) _sensitivity.Value = _host.Settings.GyroSensitivity;
             DiagText.Visibility = _host.Settings.ShowDiagnostics ? Visibility.Visible : Visibility.Collapsed;
 
             RefreshBanner();
