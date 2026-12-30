@@ -1,0 +1,102 @@
+<UserControl x:Class="PadBridge.App.Views.ControllerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Width="460" Height="560">
+    <!--
+      Desenho vetorial próprio (não usa imagens da marca). Cada forma clicável tem Tag = slot.
+      Três vistas: frente (sticks L3/R3, ABXY), topo (L1/L2/L4, R1/R2/R4) e trás (borboletas L5/R5).
+    -->
+    <UserControl.Resources>
+        <SolidColorBrush x:Key="Body" Color="#1C1C1E" />
+        <SolidColorBrush x:Key="BodyEdge" Color="#48484A" />
+        <SolidColorBrush x:Key="Part" Color="#2A2A2C" />
+        <SolidColorBrush x:Key="PartEdge" Color="#3A3A3C" />
+        <SolidColorBrush x:Key="Dark" Color="#111113" />
+        <SolidColorBrush x:Key="Ring" Color="#22D3EE" />
+        <SolidColorBrush x:Key="Extra" Color="#0E7490" />
+        <SolidColorBrush x:Key="Label" Color="#D4D4D8" />
+        <SolidColorBrush x:Key="Muted" Color="#9A9AA0" />
+        <Style TargetType="TextBlock">
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{StaticResource Label}" />
+        </Style>
+    </UserControl.Resources>
+
+    <Canvas x:Name="Root" Width="460" Height="560">
+        <!-- ===== Frente ===== -->
+        <Path Tag="L1" Data="M62,70 Q80,36 150,32 L170,46 L80,78 Z" Fill="{StaticResource Part}" Stroke="{StaticResource BodyEdge}" />
+        <Path Tag="R1" Data="M398,70 Q380,36 310,32 L290,46 L380,78 Z" Fill="{StaticResource Part}" Stroke="{StaticResource BodyEdge}" />
+        <Path Data="M120,44 C170,32 290,32 340,44 C400,56 428,84 438,144 C450,214 458,274 428,304 C403,326 368,314 348,284 C333,259 318,244 298,242 L162,242 C142,244 127,259 112,284 C92,314 57,326 32,304 C2,274 10,214 22,144 C32,84 60,56 120,44 Z"
+              Fill="{StaticResource Body}" Stroke="{StaticResource BodyEdge}" StrokeThickness="1.5" IsHitTestVisible="False" />
+
+        <!-- Analógico esquerdo (anel + tampa que se move; clicar na tampa = L3, no anel = stick) -->
+        <Ellipse Tag="LeftStick" Canvas.Left="79" Canvas.Top="77" Width="66" Height="66" Fill="{StaticResource Dark}" Stroke="{StaticResource Ring}" StrokeThickness="5" />
+        <Ellipse x:Name="LeftCap" Tag="L3" Canvas.Left="91" Canvas.Top="89" Width="42" Height="42" Fill="{StaticResource Part}" Stroke="{StaticResource PartEdge}">
+            <Ellipse.RenderTransform><TranslateTransform x:Name="LeftCapMove" /></Ellipse.RenderTransform>
+        </Ellipse>
+        <TextBlock Canvas.Left="104" Canvas.Top="103" Text="L3" Foreground="{StaticResource Muted}" />
+
+        <!-- Analógico direito -->
+        <Ellipse Tag="RightStick" Canvas.Left="257" Canvas.Top="147" Width="66" Height="66" Fill="{StaticResource Dark}" Stroke="{StaticResource Ring}" StrokeThickness="5" />
+        <Ellipse x:Name="RightCap" Tag="R3" Canvas.Left="269" Canvas.Top="159" Width="42" Height="42" Fill="{StaticResource Part}" Stroke="{StaticResource PartEdge}">
+            <Ellipse.RenderTransform><TranslateTransform x:Name="RightCapMove" /></Ellipse.RenderTransform>
+        </Ellipse>
+        <TextBlock Canvas.Left="282" Canvas.Top="173" Text="R3" Foreground="{StaticResource Muted}" />
+
+        <!-- D-pad -->
+        <Ellipse Canvas.Left="134" Canvas.Top="150" Width="68" Height="68" Fill="#18181A" IsHitTestVisible="False" />
+        <Rectangle Tag="DUp" Canvas.Left="159" Canvas.Top="156" Width="18" Height="22" RadiusX="3" RadiusY="3" Fill="{StaticResource Part}" Stroke="{StaticResource PartEdge}" />
+        <Rectangle Tag="DDown" Canvas.Left="159" Canvas.Top="190" Width="18" Height="22" RadiusX="3" RadiusY="3" Fill="{StaticResource Part}" Stroke="{StaticResource PartEdge}" />
+        <Rectangle Tag="DLeft" Canvas.Left="140" Canvas.Top="175" Width="22" Height="18" RadiusX="3" RadiusY="3" Fill="{StaticResource Part}" Stroke="{StaticResource PartEdge}" />
+        <Rectangle Tag="DRight" Canvas.Left="174" Canvas.Top="175" Width="22" Height="18" RadiusX="3" RadiusY="3" Fill="{StaticResource Part}" Stroke="{StaticResource PartEdge}" />
+        <Rectangle Canvas.Left="159" Canvas.Top="175" Width="18" Height="18" Fill="{StaticResource Part}" IsHitTestVisible="False" />
+
+        <!-- ABXY -->
+        <Ellipse Tag="Y" Canvas.Left="358" Canvas.Top="66" Width="28" Height="28" Fill="{StaticResource Dark}" Stroke="{StaticResource PartEdge}" StrokeThickness="1.5" />
+        <TextBlock Canvas.Left="367" Canvas.Top="70" Text="Y" FontSize="14" Foreground="#FACC15" />
+        <Ellipse Tag="X" Canvas.Left="330" Canvas.Top="94" Width="28" Height="28" Fill="{StaticResource Dark}" Stroke="{StaticResource PartEdge}" StrokeThickness="1.5" />
+        <TextBlock Canvas.Left="339" Canvas.Top="98" Text="X" FontSize="14" Foreground="#3B82F6" />
+        <Ellipse Tag="B" Canvas.Left="386" Canvas.Top="94" Width="28" Height="28" Fill="{StaticResource Dark}" Stroke="{StaticResource PartEdge}" StrokeThickness="1.5" />
+        <TextBlock Canvas.Left="395" Canvas.Top="98" Text="B" FontSize="14" Foreground="#EF4444" />
+        <Ellipse Tag="A" Canvas.Left="358" Canvas.Top="122" Width="28" Height="28" Fill="{StaticResource Dark}" Stroke="{StaticResource PartEdge}" StrokeThickness="1.5" />
+        <TextBlock Canvas.Left="367" Canvas.Top="126" Text="A" FontSize="14" Foreground="#22C55E" />
+
+        <!-- Centrais -->
+        <Ellipse Tag="View" Canvas.Left="178" Canvas.Top="59" Width="14" Height="14" Fill="{StaticResource Part}" Stroke="{StaticResource PartEdge}" />
+        <Rectangle Canvas.Left="181" Canvas.Top="65" Width="8" Height="2" Fill="{StaticResource Muted}" IsHitTestVisible="False" />
+        <Ellipse Tag="Menu" Canvas.Left="268" Canvas.Top="59" Width="14" Height="14" Fill="{StaticResource Part}" Stroke="{StaticResource PartEdge}" />
+        <Rectangle Canvas.Left="271" Canvas.Top="65" Width="8" Height="2" Fill="{StaticResource Muted}" IsHitTestVisible="False" />
+        <Rectangle Canvas.Left="274" Canvas.Top="62" Width="2" Height="8" Fill="{StaticResource Muted}" IsHitTestVisible="False" />
+        <Ellipse Tag="Home" Canvas.Left="218" Canvas.Top="52" Width="24" Height="24" Fill="{StaticResource Dark}" Stroke="#F4F4F5" StrokeThickness="2.5" />
+        <Ellipse Tag="Star" Canvas.Left="250" Canvas.Top="90" Width="16" Height="16" Fill="{StaticResource Part}" Stroke="{StaticResource PartEdge}" />
+        <TextBlock Canvas.Left="253" Canvas.Top="90" Text="★" FontSize="10" Foreground="{StaticResource Muted}" />
+        <Ellipse Canvas.Left="194" Canvas.Top="90" Width="16" Height="16" Fill="{StaticResource Part}" Stroke="{StaticResource PartEdge}" IsHitTestVisible="False" />
+        <Rectangle Canvas.Left="221" Canvas.Top="126" Width="18" Height="9" RadiusX="4.5" RadiusY="4.5" Fill="{StaticResource Part}" Stroke="{StaticResource PartEdge}" IsHitTestVisible="False" />
+
+        <!-- ===== Topo ===== -->
+        <TextBlock Canvas.Left="196" Canvas.Top="340" Text="Vista de cima" Foreground="{StaticResource Muted}" />
+        <Rectangle Canvas.Left="20" Canvas.Top="378" Width="420" Height="44" RadiusX="22" RadiusY="22" Fill="{StaticResource Body}" Stroke="{StaticResource BodyEdge}" IsHitTestVisible="False" />
+        <Rectangle Tag="L1" Canvas.Left="40" Canvas.Top="366" Width="96" Height="18" RadiusX="9" RadiusY="9" Fill="#2C2C2E" Stroke="{StaticResource BodyEdge}" />
+        <TextBlock Canvas.Left="81" Canvas.Top="367" Text="L1" />
+        <Rectangle Tag="L2" Canvas.Left="40" Canvas.Top="390" Width="96" Height="26" RadiusX="9" RadiusY="9" Fill="#2C2C2E" Stroke="{StaticResource BodyEdge}" />
+        <TextBlock Canvas.Left="81" Canvas.Top="395" Text="L2" />
+        <Rectangle Tag="L4" Canvas.Left="142" Canvas.Top="384" Width="34" Height="18" RadiusX="6" RadiusY="6" Fill="{StaticResource Extra}" Stroke="{StaticResource Ring}" />
+        <TextBlock Canvas.Left="152" Canvas.Top="385" Text="L4" Foreground="#ECFEFF" />
+        <Rectangle Tag="R1" Canvas.Left="324" Canvas.Top="366" Width="96" Height="18" RadiusX="9" RadiusY="9" Fill="#2C2C2E" Stroke="{StaticResource BodyEdge}" />
+        <TextBlock Canvas.Left="365" Canvas.Top="367" Text="R1" />
+        <Rectangle Tag="R2" Canvas.Left="324" Canvas.Top="390" Width="96" Height="26" RadiusX="9" RadiusY="9" Fill="#2C2C2E" Stroke="{StaticResource BodyEdge}" />
+        <TextBlock Canvas.Left="365" Canvas.Top="395" Text="R2" />
+        <Rectangle Tag="R4" Canvas.Left="284" Canvas.Top="384" Width="34" Height="18" RadiusX="6" RadiusY="6" Fill="{StaticResource Extra}" Stroke="{StaticResource Ring}" />
+        <TextBlock Canvas.Left="294" Canvas.Top="385" Text="R4" Foreground="#ECFEFF" />
+
+        <!-- ===== Trás ===== -->
+        <TextBlock Canvas.Left="150" Canvas.Top="440" Text="Vista de trás (como você segura)" Foreground="{StaticResource Muted}" />
+        <Path Data="M90,462 L370,462 Q430,462 440,512 Q448,552 410,554 Q380,554 360,527 L100,527 Q80,554 50,554 Q12,552 20,512 Q30,462 90,462 Z"
+              Fill="{StaticResource Body}" Stroke="{StaticResource BodyEdge}" IsHitTestVisible="False" />
+        <Rectangle Tag="L5" Canvas.Left="70" Canvas.Top="490" Width="42" Height="34" RadiusX="9" RadiusY="9" Fill="{StaticResource Extra}" Stroke="{StaticResource Ring}" />
+        <TextBlock Canvas.Left="84" Canvas.Top="499" Text="L5" Foreground="#ECFEFF" />
+        <Rectangle Tag="R5" Canvas.Left="348" Canvas.Top="490" Width="42" Height="34" RadiusX="9" RadiusY="9" Fill="{StaticResource Extra}" Stroke="{StaticResource Ring}" />
+        <TextBlock Canvas.Left="362" Canvas.Top="499" Text="R5" Foreground="#ECFEFF" />
+    </Canvas>
+</UserControl>

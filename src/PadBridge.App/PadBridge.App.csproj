@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>PadBridge.App</RootNamespace>
+    <AssemblyName>PadBridge</AssemblyName>
+    <UseWPF>true</UseWPF>
+    <!-- Só para o ícone da bandeja (NotifyIcon); o WPF não tem um nativo. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <!-- Publicação: um único PadBridge.exe (o SDL3.dll nativo vai embutido). -->
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <DebugType>embedded</DebugType>
+    <!-- Menos RAM para um app que fica na bandeja. -->
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>true</TieredPGO>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WPF-UI" Version="4.3.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PadBridge.Core\PadBridge.Core.csproj" />
+    <ProjectReference Include="..\PadBridge.Input\PadBridge.Input.csproj" />
+    <ProjectReference Include="..\PadBridge.Mapping\PadBridge.Mapping.csproj" />
+    <ProjectReference Include="..\PadBridge.Output\PadBridge.Output.csproj" />
+    <ProjectReference Include="..\PadBridge.HidHide\PadBridge.HidHide.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Evita conflito de nomes entre WPF e WinForms nos usings implícitos. -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Using Include="System.IO" />
+  </ItemGroup>
+</Project>

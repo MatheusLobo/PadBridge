@@ -1,0 +1,110 @@
+# PadBridge
+
+Mapeador de controle leve para Windows 11, inspirado no Xpadder, que fica na bandeja do sistema.
+
+- Lê **todos os botões** do controle via SDL3, incluindo paddles, L4/R4, gatilhos analógicos e giroscópio, quando o driver do controle informa.
+- Mapeia cada botão para **teclado, mouse, mídia** (Play/Pause, volume…), **controle virtual** ou **abrir programa**, com **toque, segurar e toque duplo**.
+- Emula um **Xbox 360** ou **DualShock 4** virtual via ViGEmBus.
+- Usa o **HidHide** para esconder o controle físico dos jogos enquanto o virtual está ativo, evitando input duplicado.
+- Mostra a **bateria** na janela e na bandeja, com um raio quando está carregando.
+- Pede **administrador uma única vez** e depois inicia com o Windows direto na bandeja.
+
+> Status: MVP (0.1). Testado até agora com o 8BitDo Ultimate 2 Wireless. Pelo **Bluetooth**, o app recebe L4/R4, as borboletas L5/R5 e o giroscópio. Pelo dongle 2.4G (modo Xbox), o controle só envia os botões padrão.
+
+## Pré-requisitos
+
+| O quê | Para quê | Link |
+|---|---|---|
+| Windows 10/11 x64 | — | — |
+| [.NET Desktop Runtime 10](https://dotnet.microsoft.com/download/dotnet/10.0) | Só se usar o `.exe` normal. O autocontido não precisa. | — |
+| **ViGEmBus 1.22** | Controle virtual (X360/DS4) | https://github.com/nefarius/ViGEmBus/releases |
+| **HidHide 1.2 ou superior** | Ocultar o controle físico | https://github.com/nefarius/HidHide/releases |
+
+O modo **Teclado e mídia** funciona sem ViGEmBus e sem HidHide.
+
+> O ViGEmBus foi descontinuado pelo autor. Ele continua funcionando, mas não recebe mais correções.
+
+## Como usar
+
+1. Abra o `PadBridge.exe` e ligue o controle.
+2. Escolha o **Perfil** e o modo de **Saída** no topo da janela.
+3. Clique em qualquer botão no desenho ou nos grupos laterais para escolher o que ele faz.
+4. Se um botão extra (L4, R4, borboletas L5/R5) aparecer como "não detectado neste modo", abra o editor dele e use **Trocar botão físico**: aperte o botão no controle e o app aprende qual entrada usar.
+5. Marque **Iniciar com o Windows**. O Windows pede permissão de administrador **uma vez**. Depois disso o app sobe no logon, direto na bandeja, sem perguntar de novo.
+
+### Se o controle sumir (ficar preso oculto no HidHide)
+
+O app restaura o controle sozinho ao fechar, ao mudar para o modo teclado e na próxima abertura se ele tiver sido fechado à força. Se mesmo assim precisar:
+
+- Botão **Restaurar controle**, na janela ou no menu da bandeja.
+- Atalho global **Ctrl+Alt+Shift+F12**.
+- `PadBridge.exe --rescue`.
+- Pelo terminal, como administrador:
+
+  ```powershell
+  & "C:\Program Files\Nefarius Software Solutions\HidHide\x64\HidHideCLI.exe" --cloak-off
+  ```
+
+- Ou abra o **HidHide Configuration Client** e desmarque "Enable device hiding".
+
+## Modos de saída
+
+| Modo | Como funciona |
+|---|---|
+| Teclado e mídia | `SendInput` do Windows. O controle físico continua visível. |
+| Xbox 360 | ViGEmBus (XInput) |
+| PS4 (DualShock 4) | ViGEmBus |
+| PS5 (como DualShock 4) | O ViGEmBus não tem alvo DualSense. Os jogos recebem um DS4, que aceitam normalmente. |
+| Switch Pro + giroscópio | Planejado: servidor DSU/Cemuhook em `localhost:26760` para emuladores |
+
+## Onde ficam os arquivos
+
+| Caminho | Conteúdo |
+|---|---|
+| `%APPDATA%\PadBridge\profiles\*.json` | Perfis (ex.: `desktop_midia.json`, `x360_padrao.json`) |
+| `%APPDATA%\PadBridge\devices\*.json` | Mapa físico por modelo de controle (VID_PID) |
+| `%APPDATA%\PadBridge\settings.json` | Configurações. `sdlHints` permite testar hints do SDL3. |
+| `%LOCALAPPDATA%\PadBridge\padbridge.log` | Log |
+| `%LOCALAPPDATA%\PadBridge\cloak_session.json` | O que o app ocultou no HidHide (para recuperar após um crash) |
+
+## Compilar
+
+```powershell
+dotnet build PadBridge.sln
+dotnet test tests/PadBridge.Mapping.Tests
+dotnet publish src/PadBridge.App -c Release -o publish
+```
+
+O alvo é o .NET 10. Para compilar com o SDK do .NET 8:
+
+```powershell
+dotnet build PadBridge.sln -p:PadTfm=net8.0-windows
+```
+
+O GitHub Actions (`.github/workflows/build.yml`) compila, roda os testes e publica dois zips: normal e autocontido. Ao criar uma tag `v*`, os zips vão para uma Release.
+
+## Estrutura
+
+```
+src/
+  PadBridge.Core      modelos (perfis, slots, entradas), bateria, log, JSON
+  PadBridge.Input     leitura via SDL3 numa thread dedicada
+  PadBridge.Mapping   motor de mapeamento (toque/segurar/toque duplo, camadas, sticks), perfis
+  PadBridge.Output    ViGEmBus (X360/DS4) e SendInput (teclado/mouse/mídia)
+  PadBridge.HidHide   integração com o HidHide (CLI) e recuperação
+  PadBridge.App       WPF + WPF-UI: janela, bandeja, editor, inicialização
+tests/
+  PadBridge.Mapping.Tests
+```
+
+## Créditos
+
+- [SDL3](https://libsdl.org) e [SDL3-CS](https://github.com/ppy/SDL3-CS)
+- [ViGEmBus / ViGEm.Client](https://github.com/nefarius/ViGEmBus) e [HidHide](https://github.com/nefarius/HidHide), de Nefarius Software Solutions
+- [WPF-UI](https://github.com/lepoco/wpfui)
+
+O desenho do controle é próprio e genérico. O projeto não usa imagens nem marcas de fabricantes.
+
+## Licença
+
+[MIT](LICENSE). O ViGEmBus, o HidHide e o SDL3 têm licenças próprias e são instalados ou distribuídos separadamente.

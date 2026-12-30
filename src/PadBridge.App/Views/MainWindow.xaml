@@ -1,0 +1,101 @@
+<ui:FluentWindow x:Class="PadBridge.App.MainWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 xmlns:views="clr-namespace:PadBridge.App.Views"
+                 Title="PadBridge"
+                 Width="1240" Height="820" MinWidth="1040" MinHeight="700"
+                 WindowStartupLocation="CenterScreen"
+                 ExtendsContentIntoTitleBar="True"
+                 WindowBackdropType="Mica">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar Grid.Row="0" Title="PadBridge" />
+
+        <!-- Barra superior: controle + bateria | perfil | saída -->
+        <Grid Grid.Row="1" Margin="16,2,16,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="Controle" VerticalAlignment="Center" Margin="0,0,8,0" Opacity="0.8" />
+                <ComboBox x:Name="DeviceCombo" Width="300" />
+                <Border x:Name="BatteryPill" Margin="10,0,0,0" Padding="10,4" CornerRadius="12" Background="#14FFFFFF" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon x:Name="BatteryBolt" Symbol="Flash24" Filled="True" FontSize="14" Foreground="#FACC15" Margin="0,0,4,0" Visibility="Collapsed" />
+                        <TextBlock x:Name="BatteryText" Text="…" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="Perfil" VerticalAlignment="Center" Margin="0,0,8,0" Opacity="0.8" />
+                <ComboBox x:Name="ProfileCombo" Width="200" DisplayMemberPath="Name" />
+                <ui:Button x:Name="SaveButton" Content="Salvar" Margin="6,0,0,0" Icon="{ui:SymbolIcon Save24}" />
+                <ui:Button x:Name="NewButton" Content="Novo" Margin="6,0,0,0" Icon="{ui:SymbolIcon Add24}" />
+                <ui:Button x:Name="DeleteButton" Content="Excluir" Margin="6,0,0,0" Icon="{ui:SymbolIcon Delete24}" />
+                <TextBlock Text="Saída" VerticalAlignment="Center" Margin="18,0,8,0" Opacity="0.8" />
+                <ComboBox x:Name="OutputCombo" Width="200" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Faixa de status (HidHide / drivers / conexão) -->
+        <Border x:Name="Banner" Grid.Row="2" Margin="16,0,16,10" CornerRadius="6" Padding="12,8">
+            <DockPanel>
+                <ui:Button x:Name="BannerButton" DockPanel.Dock="Right" Padding="12,4" Visibility="Collapsed" />
+                <ui:SymbolIcon x:Name="BannerIcon" Symbol="EyeOff24" FontSize="16" Margin="0,0,8,0" />
+                <TextBlock x:Name="BannerText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+        </Border>
+
+        <!-- Área principal: grupos | desenho | grupos -->
+        <Grid Grid.Row="3" Margin="16,0,16,6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="290" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="290" />
+            </Grid.ColumnDefinitions>
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="LeftColumn" />
+            </ScrollViewer>
+            <Grid Grid.Column="1" Margin="12,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Viewbox Stretch="Uniform" Margin="0,0,0,8">
+                    <views:ControllerView x:Name="Pad" />
+                </Viewbox>
+                <StackPanel x:Name="CenterRow" Grid.Row="1" />
+                <TextBox x:Name="DiagText" Grid.Row="2" IsReadOnly="True" FontFamily="Consolas" FontSize="11"
+                         TextWrapping="Wrap" MaxHeight="130" Visibility="Collapsed" Margin="0,4,0,0" />
+            </Grid>
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="RightColumn" />
+            </ScrollViewer>
+        </Grid>
+
+        <!-- Rodapé -->
+        <DockPanel Grid.Row="4" Margin="16,4,16,14">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <ui:Button x:Name="DefaultsButton" Content="Padrões" Margin="0,0,6,0" Icon="{ui:SymbolIcon ArrowReset24}" />
+                <ui:Button x:Name="EmergencyButton" Content="Restaurar controle" Appearance="Danger" Icon="{ui:SymbolIcon ShieldDismiss24}" />
+            </StackPanel>
+            <WrapPanel VerticalAlignment="Center">
+                <CheckBox x:Name="VibrationCheck" Content="Vibração" Margin="0,0,16,0" />
+                <CheckBox x:Name="HidHideCheck" Content="Ocultar controle físico (HidHide)" Margin="0,0,16,0" />
+                <CheckBox x:Name="StartupCheck" Content="Iniciar com o Windows" Margin="0,0,16,0" />
+                <CheckBox x:Name="DiagCheck" Content="Diagnóstico" />
+            </WrapPanel>
+        </DockPanel>
+    </Grid>
+</ui:FluentWindow>

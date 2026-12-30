@@ -1,0 +1,326 @@
+using PadBridge.Core;
+using PadBridge.Core.Battery;
+using PadBridge.Core.Input;
+using PadBridge.Core.Mapping;
+using PadBridge.HidHide;
+using PadBridge.Input;
+using PadBridge.Mapping;
+using PadBridge.Output;
+
+namespace PadBridge.App;
+
+/// <summary>
+/// Liga os módulos: Input (SDL3) → Mapping → Output (ViGEm / SendInput), mais HidHide e bateria.
+/// Vive o tempo todo (a janela pode ser destruída e recriada).
+/// </summary>
+public sealed class AppHost : IDisposable
+{
+    private readonly object _snapLock = new();
+    private InputSnapshot? _uiSnapshot;
+    private long _lastUiCopyMs;
+    private Timer? _batteryTimer;
+    private bool _deviceConnected;
+    private bool _disposed;
+
+    public AppSettings Settings { get; } = AppSettings.Load();
+    public ProfileStore Store { get; } = new(AppPaths.Profiles, AppPaths.Devices);
+    public Sdl3InputBackend Input { get; }
+    public MappingEngine Engine { get; }
+    public ViGEmPadOutput Pad { get; } = new();
+    public SendInputOutput Keyboard { get; } = new();
+    public HidHideService HidHide { get; } = new();
+    public BatteryTracker Battery { get; } = new();
+
+    public List<Profile> Profiles { get; private set; } = new();
+    public Profile ActiveProfile { get; private set; } = DefaultProfiles.X360Padrao();
+    public ControllerInfo? ActiveDevice { get; private set; }
+    public bool DeviceConnected => _deviceConnected;
+    public DeviceMap DeviceMap { get; private set; } = new();
+    public bool ProfileDirty { get; private set; }
+
+    /// <summary>Algo mudou (controle, perfil, modo, HidHide, bateria). Pode vir de qualquer thread.</summary>
+    public event Action? StateChanged;
+
+    public AppHost()
+    {
+        Input = new Sdl3InputBackend(Settings.SdlHints);
+        Engine = new MappingEngine(Keyboard);
+    }
+
+    public void Start()
+    {
+        HidHide.RecoverIfNeeded();
+        if (HidHide.Status != CloakStatus.NotInstalled && HidHide.Status != CloakStatus.NeedsAdmin)
+            HidHide.RegisterApp(StartupTask.ExePath);
+
+        Store.EnsureDefaults();
+        Profiles = Store.LoadAll();
+        if (Profiles.Count == 0) Profiles.Add(DefaultProfiles.X360Padrao());
+        ActiveProfile = Profiles.FirstOrDefault(p => p.Name == Settings.ActiveProfile) ?? Profiles[0];
+
+        Pad.Rumble += OnRumble;
+        Engine.NextProfileRequested += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(NextProfile);
+        HidHide.StatusChanged += RaiseChanged;
+        Battery.Changed += _ => RaiseChanged();
+
+        Input.SetIgnoredDevices(Pad.VirtualDeviceIds);
+        Input.DeviceAdded += OnDeviceAdded;
+        Input.DeviceRemoved += OnDeviceRemoved;
+        Input.Snapshot += OnSnapshot;
+        Input.Battery += Battery.OnReading;
+        Input.Start();
+
+        var interval = TimeSpan.FromSeconds(Math.Clamp(Settings.BatteryIntervalSeconds, 15, 30));
+        _batteryTimer = new Timer(_ => { if (_deviceConnected) Input.RequestBattery(); }, null, interval, interval);
+
+        PushToEngine();
+        Log.Info($"PadBridge iniciado. Admin={StartupTask.IsElevated} ViGEm={Pad.IsAvailable} HidHide={HidHide.Status}");
+    }
+
+    // ---------- Controle físico ----------
+
+    private void OnDeviceAdded(ControllerInfo info)
+    {
+        // Reconexão do mesmo modelo, ou primeiro controle visto.
+        bool sameAsActive = ActiveDevice?.DeviceKey == info.DeviceKey;
+        bool preferred = Settings.LastDeviceKey is null || Settings.LastDeviceKey == info.DeviceKey;
+        if (_deviceConnected && !sameAsActive) { RaiseChanged(); return; }
+        if (sameAsActive || preferred || ActiveDevice is null) SelectDevice(info);
+        else RaiseChanged();
+    }
+
+    private void OnDeviceRemoved(uint id)
+    {
+        // Chamado na thread de input: seguro mexer no Engine aqui.
+        if (ActiveDevice?.Id == id)
+        {
+            _deviceConnected = false;
+            Engine.ReleaseAll();
+            Pad.Disconnect();       // o jogo percebe a desconexão
+            Battery.OnDisconnected();
+            // O HidHide continua ativo: ao reconectar, o controle já volta oculto.
+        }
+        RaiseChanged();
+    }
+
+    public void SelectDevice(ControllerInfo info)
+    {
+        bool changedModel = ActiveDevice?.DeviceKey != info.DeviceKey;
+        ActiveDevice = info;
+        _deviceConnected = true;
+        Settings.LastDeviceKey = info.DeviceKey;
+        DeviceMap = Store.LoadDeviceMap(info.DeviceKey, info.Name);
+        if (changedModel)
+        {
+            Battery.Reset();
+            HidHide.Release();
+        }
+        Battery.OnConnected();
+        PushToEngine();
+        Input.Select(info.Id);
+        ApplyOutputMode();
+        SaveSettings();
+    }
+
+    public void UpdateDeviceMap(DeviceMap map)
+    {
+        DeviceMap = map;
+        Store.SaveDeviceMap(map);
+        PushToEngine();
+        RaiseChanged();
+    }
+
+    private void OnSnapshot(InputSnapshot s)
+    {
+        var pad = Engine.Process(s, s.TimestampMs);
+        if (Pad.ConnectedMode is not null) Pad.Submit(pad);
+
+        // Cópia para a interface no máximo ~30 vezes por segundo.
+        if (s.TimestampMs - _lastUiCopyMs >= 33)
+        {
+            _lastUiCopyMs = s.TimestampMs;
+            var copy = s.Clone();
+            lock (_snapLock) _uiSnapshot = copy;
+        }
+    }
+
+    public InputSnapshot? LatestSnapshot
+    {
+        get { lock (_snapLock) return _deviceConnected ? _uiSnapshot : null; }
+    }
+
+    private void OnRumble(byte large, byte small)
+    {
+        if (!Settings.Vibration) return;
+        Input.Rumble(large, small, large == 0 && small == 0 ? 0u : 5000u);
+    }
+
+    // ---------- Saída e HidHide ----------
+
+    public void ApplyOutputMode()
+    {
+        var mode = ActiveProfile.OutputMode;
+        bool virtualMode = mode != OutputMode.KeyboardMedia;
+
+        if (!virtualMode || !_deviceConnected) Pad.Disconnect();
+        else Pad.Connect(mode);
+
+        var device = ActiveDevice;
+        Task.Run(() =>
+        {
+            try
+            {
+                if (virtualMode && Settings.HidHideEnabled && device is not null && _deviceConnected && Pad.IsAvailable)
+                    HidHide.Engage(device.Vendor, device.Product, StartupTask.ExePath);
+                else if (!virtualMode || !Settings.HidHideEnabled)
+                    HidHide.Release();
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Erro no HidHide", ex);
+            }
+            RaiseChanged();
+        });
+        RaiseChanged();
+    }
+
+    public void SetHidHideEnabled(bool enabled)
+    {
+        Settings.HidHideEnabled = enabled;
+        SaveSettings();
+        ApplyOutputMode();
+    }
+
+    /// <summary>Botão/atalho de emergência: mostra o controle físico de volta, aconteça o que acontecer.</summary>
+    public bool Emergency()
+    {
+        Settings.HidHideEnabled = false;
+        SaveSettings();
+        bool ok = HidHide.Emergency();
+        RaiseChanged();
+        return ok;
+    }
+
+    // ---------- Perfis ----------
+
+    public void SetActiveProfile(Profile p)
+    {
+        if (ProfileDirty) SaveActiveProfile();
+        ActiveProfile = p;
+        Settings.ActiveProfile = p.Name;
+        SaveSettings();
+        PushToEngine();
+        ApplyOutputMode();
+    }
+
+    public void NextProfile()
+    {
+        if (Profiles.Count < 2) return;
+        var i = Profiles.IndexOf(ActiveProfile);
+        SetActiveProfile(Profiles[(i + 1) % Profiles.Count]);
+        ProfileSwitched?.Invoke(ActiveProfile);
+    }
+
+    /// <summary>Para mostrar o aviso rápido (OSD/notificação) ao trocar de perfil pelo controle.</summary>
+    public event Action<Profile>? ProfileSwitched;
+
+    public void SetOutputMode(OutputMode mode)
+    {
+        if (ActiveProfile.OutputMode == mode) return;
+        ActiveProfile.OutputMode = mode;
+        MarkDirty();
+        ApplyOutputMode();
+    }
+
+    /// <summary>A interface alterou o perfil ativo: aplica na hora (o Engine recebe uma cópia).</summary>
+    public void MarkDirty()
+    {
+        ProfileDirty = true;
+        PushToEngine();
+        RaiseChanged();
+    }
+
+    public void SaveActiveProfile()
+    {
+        Store.Save(ActiveProfile);
+        ProfileDirty = false;
+        RaiseChanged();
+    }
+
+    public Profile CreateProfile(string name)
+    {
+        var p = ActiveProfile.DeepClone();
+        p.Name = UniqueName(name);
+        Store.Save(p);
+        Profiles = Store.LoadAll();
+        var created = Profiles.First(x => x.Name == p.Name);
+        SetActiveProfile(created);
+        return created;
+    }
+
+    public void DeleteActiveProfile()
+    {
+        if (Profiles.Count <= 1) return;
+        Store.Delete(ActiveProfile.Name);
+        ProfileDirty = false;
+        Profiles = Store.LoadAll();
+        SetActiveProfile(Profiles[0]);
+    }
+
+    public void ResetActiveProfileBindings()
+    {
+        ActiveProfile.Bindings.Clear();
+        ActiveProfile.Sticks.Clear();
+        ActiveProfile.Layers.Clear();
+        MarkDirty();
+    }
+
+    private string UniqueName(string name)
+    {
+        name = string.IsNullOrWhiteSpace(name) ? "Novo perfil" : name.Trim();
+        var candidate = name;
+        for (int i = 2; Profiles.Any(p => ProfileStore.FileNameFor(p.Name) == ProfileStore.FileNameFor(candidate)); i++)
+            candidate = $"{name} {i}";
+        return candidate;
+    }
+
+    private void PushToEngine()
+    {
+        // O Engine roda em outra thread: recebe cópias, nunca os objetos que a interface edita.
+        Engine.SetProfile(ActiveProfile.DeepClone(), CloneMap(DeviceMap));
+    }
+
+    private static DeviceMap CloneMap(DeviceMap m) => new()
+    {
+        DeviceKey = m.DeviceKey,
+        DeviceName = m.DeviceName,
+        Sources = new Dictionary<string, string>(m.Sources),
+        StickSources = m.StickSources.ToDictionary(kv => kv.Key, kv => new StickSources { X = kv.Value.X, Y = kv.Value.Y }),
+    };
+
+    public void SaveSettings()
+    {
+        try { Settings.Save(); }
+        catch (Exception ex) { Log.Error("Falha ao salvar configurações", ex); }
+    }
+
+    private void RaiseChanged()
+    {
+        try { StateChanged?.Invoke(); }
+        catch (Exception ex) { Log.Error("Erro ao atualizar a interface", ex); }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _batteryTimer?.Dispose();
+        Input.Dispose();          // para a thread de input
+        Engine.ReleaseAll();      // nada fica apertado
+        Pad.Dispose();
+        HidHide.Release();        // controle físico visível de novo
+        if (ProfileDirty) SaveActiveProfile();
+        SaveSettings();
+        Log.Info("PadBridge encerrado.");
+    }
+}
