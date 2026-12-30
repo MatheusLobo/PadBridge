@@ -25,11 +25,11 @@ public sealed class ActionPicker : StackPanel
     private readonly OutputMode _mode;
     private readonly ComboBox _type = new() { MinWidth = 170 };
     private readonly ContentControl _detail = new() { Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-    private readonly CheckBox _turbo = new() { Content = "Turbo", Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly CheckBox _turbo = new() { Content = "Turbo", MinWidth = 0, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
 
     // Detalhes de cada tipo
     private readonly CheckBox[] _mods;
-    private readonly ComboBox _key = new() { MinWidth = 120, IsEditable = false };
+    private readonly ComboBox _key = new() { MinWidth = 130, MaxDropDownHeight = 360, IsEditable = false, ToolTip = "Escolha a tecla ou use Capturar e aperte a tecla no teclado" };
     private readonly Button _capture = new() { Content = "Capturar", Margin = new Thickness(6, 0, 0, 0) };
     private readonly ComboBox _mouse = new() { MinWidth = 160 };
     private readonly ComboBox _media = new() { MinWidth = 160 };
@@ -45,7 +45,15 @@ public sealed class ActionPicker : StackPanel
         foreach (var (t, label) in Types) _type.Items.Add(new ComboBoxItem { Content = label, Tag = t });
         _type.SelectionChanged += (_, _) => ShowDetail();
 
-        _mods = Modifiers.Select(m => new CheckBox { Content = VKeyNames.Display(m), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }).ToArray();
+        // O CheckBox do WPF-UI tem largura mínima de ~120 px: sem zerar, os quatro empurravam a tecla para fora da janela.
+        _mods = Modifiers.Select(m => new CheckBox
+        {
+            Content = VKeyNames.Display(m),
+            MinWidth = 0,
+            Margin = new Thickness(10, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            ToolTip = "Segurar junto com a tecla",
+        }).ToArray();
         _key.Items.Add(new ComboBoxItem { Content = "(só modificadores)", Tag = VKey.None });
         foreach (var k in Enum.GetValues<VKey>().Where(k => k != VKey.None && !Modifiers.Contains(k) && k is not (VKey.RightCtrl or VKey.RightShift or VKey.RightAlt or VKey.RightWin)))
             _key.Items.Add(new ComboBoxItem { Content = $"{VKeyNames.Display(k)}", Tag = k, ToolTip = k.ToString() });
@@ -125,10 +133,11 @@ public sealed class ActionPicker : StackPanel
 
     private StackPanel KeyPanel()
     {
+        // A tecla vem primeiro; os modificadores (Ctrl, Shift, Alt, Win) depois.
         var p = new StackPanel { Orientation = Orientation.Horizontal };
-        foreach (var cb in _mods) p.Children.Add(Detach(cb));
         p.Children.Add(Detach(_key));
         p.Children.Add(Detach(_capture));
+        foreach (var cb in _mods) p.Children.Add(Detach(cb));
         return p;
     }
 

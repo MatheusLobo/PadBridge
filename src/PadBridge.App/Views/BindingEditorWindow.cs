@@ -29,7 +29,7 @@ public sealed class BindingEditorWindow : FluentWindow
         var mode = host.ActiveProfile.OutputMode;
         _layer = host.EditingLayer;
         Title = _layer is null ? $"Botão {Slots.DisplayName(slot)}" : $"Botão {Slots.DisplayName(slot)} · {_layer.Name}";
-        Width = 760;
+        Width = 900;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
