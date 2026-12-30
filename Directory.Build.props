@@ -11,7 +11,7 @@
     <LangVersion>12</LangVersion>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <Product>PadBridge</Product>
     <Company>PadBridge contributors</Company>
     <Copyright>PadBridge contributors</Copyright>
