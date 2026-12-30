@@ -9,7 +9,7 @@ Mapeador de controle leve para Windows 11, inspirado no Xpadder, que fica na ban
 - Mostra a **bateria** na janela e na bandeja, com um raio quando está carregando.
 - Pede **administrador uma única vez** e depois inicia com o Windows direto na bandeja.
 
-> Status: MVP (0.1). Testado até agora com o 8BitDo Ultimate 2 Wireless. Pelo **Bluetooth**, o app recebe L4/R4, as borboletas L5/R5 e o giroscópio. Pelo dongle 2.4G (modo Xbox), o controle só envia os botões padrão.
+> Status: 0.2. Testado até agora com o 8BitDo Ultimate 2 Wireless. Pelo **Bluetooth**, o app recebe L4/R4, as borboletas L5/R5 e o giroscópio. Pelo dongle 2.4G (modo Xbox), o controle só envia os botões padrão.
 
 ## Pré-requisitos
 
