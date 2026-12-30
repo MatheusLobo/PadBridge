@@ -22,7 +22,11 @@ public sealed class AppSettings
     public Dictionary<string, string> SdlHints { get; set; } = new();
     /// <summary>Porta do servidor DSU (Cemuhook) no modo Switch Pro + giroscópio.</summary>
     public int DsuPort { get; set; } = DsuServer.DefaultPort;
-    /// <summary>Sinal de cada eixo enviado ao emulador (1 ou -1). Ajuste se o movimento sair invertido.</summary>
+    /// <summary>Giroscópio: virar/inclinar para os lados sai invertido (yaw e roll).</summary>
+    public bool GyroInvertHorizontal { get; set; }
+    /// <summary>Giroscópio: para cima vira para baixo, como em jogo de avião (pitch).</summary>
+    public bool GyroInvertVertical { get; set; }
+    /// <summary>Ajuste fino por eixo (1 ou -1), aplicado junto com as opções de inverter. Avançado.</summary>
     public AxisSigns DsuGyroSign { get; set; } = new(1, 1, 1);
     public AxisSigns DsuAccelSign { get; set; } = new(-1, -1, -1);
 

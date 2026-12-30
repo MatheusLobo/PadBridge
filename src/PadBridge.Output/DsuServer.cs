@@ -45,9 +45,18 @@ public sealed class DsuServer : IDisposable
     public bool IsRunning => _udp is not null;
     public string? Error { get; private set; }
 
-    /// <summary>Sinal de cada eixo (1 ou -1), para ajustar a orientação se um emulador ler invertido.</summary>
+    /// <summary>
+    /// Do SDL para o DSU. No SDL, yaw positivo é girar para a esquerda; os emuladores esperam o contrário
+    /// (testado no 8BitDo Ultimate 2: virar para a direita mirava para a esquerda).
+    /// </summary>
+    public static readonly Vector3 SdlToDsuGyro = new(1, -1, 1);
+
+    /// <summary>Sinal de cada eixo (1 ou -1) por cima da conversão: as opções de inverter do usuário.</summary>
     public Vector3 GyroSign { get; set; } = new(1, 1, 1);
     public Vector3 AccelSign { get; set; } = new(-1, -1, -1);
+
+    /// <summary>Giroscópio em graus/s exatamente como sai para os emuladores (pitch, yaw, roll).</summary>
+    public Vector3 GyroDegrees(Vector3 gyroRadPerSec) => gyroRadPerSec * (180f / MathF.PI) * SdlToDsuGyro * GyroSign;
 
     public int ClientCount
     {
@@ -138,9 +147,8 @@ public sealed class DsuServer : IDisposable
             if (_clients.Count == 0) return;
             targets = _clients.Keys.ToArray();
 
-            const float RadToDeg = 180f / MathF.PI;
             const float Gravity = 9.80665f;
-            var gyro = gyroRadPerSec * RadToDeg * GyroSign;
+            var gyro = GyroDegrees(gyroRadPerSec);
             var accel = accelMs2 / Gravity * AccelSign;
             BuildData(_data, pad, gyro, accel, (ulong)timestampUs);
         }

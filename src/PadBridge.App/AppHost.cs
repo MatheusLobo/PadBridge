@@ -175,10 +175,9 @@ public sealed class AppHost : IDisposable
         if (!virtualMode || !_deviceConnected) Pad.Disconnect();
         else Pad.Connect(mode);
 
+        ApplyGyroSigns();
         if (mode == OutputMode.SwitchDsu)
         {
-            Dsu.GyroSign = Settings.DsuGyroSign.ToVector();
-            Dsu.AccelSign = Settings.DsuAccelSign.ToVector();
             Dsu.Start(Settings.DsuPort);
             UpdateDsuDevice();
         }
@@ -305,6 +304,26 @@ public sealed class AppHost : IDisposable
         ActiveProfile.OutputMode = mode;
         MarkDirty();
         ApplyOutputMode();
+    }
+
+    // ---------- Giroscópio ----------
+
+    private void ApplyGyroSigns()
+    {
+        float h = Settings.GyroInvertHorizontal ? -1 : 1;
+        float v = Settings.GyroInvertVertical ? -1 : 1;
+        Dsu.GyroSign = Settings.DsuGyroSign.ToVector() * new System.Numerics.Vector3(v, h, h);
+        Dsu.AccelSign = Settings.DsuAccelSign.ToVector();
+    }
+
+    public void SetGyroInvert(bool horizontal, bool vertical)
+    {
+        Settings.GyroInvertHorizontal = horizontal;
+        Settings.GyroInvertVertical = vertical;
+        SaveSettings();
+        ApplyGyroSigns();
+        Log.Info($"Giroscópio: inverter horizontal={horizontal} vertical={vertical}");
+        RaiseChanged();
     }
 
     // ---------- Camadas ----------

@@ -35,6 +35,7 @@ public partial class MainWindow : FluentWindow
     private int _shownActiveLayer = int.MinValue;
     private Ellipse? _tiltDot;
     private TextBlock? _motionStatus;
+    private CheckBox? _invertH, _invertV;
     private const double GyroBarHalf = 62;
     private bool _updating;
     private bool _refreshQueued;
@@ -145,6 +146,18 @@ public partial class MainWindow : FluentWindow
         _motionStatus = new TextBlock { FontSize = 11, Opacity = 0.75, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
         bars.Children.Add(_motionStatus);
 
+        _invertH = new CheckBox { Content = "Inverter lados", FontSize = 12, Margin = new Thickness(0, 4, 12, 0),
+            ToolTip = "Virar ou inclinar o controle para a direita passa a mirar para a esquerda, e vice-versa." };
+        _invertV = new CheckBox { Content = "Inverter cima/baixo", FontSize = 12, Margin = new Thickness(0, 4, 0, 0),
+            ToolTip = "Apontar o controle para cima passa a mirar para baixo, como em jogo de avião." };
+        RoutedEventHandler onInvert = (_, _) => _host.SetGyroInvert(_invertH.IsChecked == true, _invertV.IsChecked == true);
+        _invertH.Click += onInvert;
+        _invertV.Click += onInvert;
+        var inverts = new WrapPanel();
+        inverts.Children.Add(_invertH);
+        inverts.Children.Add(_invertV);
+        bars.Children.Add(inverts);
+
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
@@ -160,11 +173,12 @@ public partial class MainWindow : FluentWindow
         var device = _host.ActiveDevice;
         bool hasGyro = device?.HasGyro == true && snap is not null;
 
-        const float RadToDeg = 180f / MathF.PI;
         const float FullScale = 360f;   // graus/s no fim da barra
+        // Mostra o que sai para os emuladores, já com as opções de inverter.
+        var sent = hasGyro ? _host.Dsu.GyroDegrees(snap!.Gyro) : default;
         for (int i = 0; i < 3; i++)
         {
-            float deg = !hasGyro ? 0 : (i == 0 ? snap!.Gyro.X : i == 1 ? snap!.Gyro.Y : snap!.Gyro.Z) * RadToDeg;
+            float deg = i == 0 ? sent.X : i == 1 ? sent.Y : sent.Z;
             double w = Math.Min(Math.Abs(deg) / FullScale, 1) * GyroBarHalf;
             _gyroBars[i].Width = w;
             Canvas.SetLeft(_gyroBars[i], deg >= 0 ? GyroBarHalf : GyroBarHalf - w);
@@ -332,6 +346,8 @@ public partial class MainWindow : FluentWindow
             _startupTaskExists ??= StartupTask.Exists();
             StartupCheck.IsChecked = _startupTaskExists;
             DiagCheck.IsChecked = _host.Settings.ShowDiagnostics;
+            if (_invertH is not null) _invertH.IsChecked = _host.Settings.GyroInvertHorizontal;
+            if (_invertV is not null) _invertV.IsChecked = _host.Settings.GyroInvertVertical;
             DiagText.Visibility = _host.Settings.ShowDiagnostics ? Visibility.Visible : Visibility.Collapsed;
 
             RefreshBanner();

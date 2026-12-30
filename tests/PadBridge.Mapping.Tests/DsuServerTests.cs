@@ -119,4 +119,16 @@ public class DsuServerTests
         Assert.True(DsuServer.TryParseClientPacket(p, out var type, out _));
         Assert.Equal(0x100000u, type);
     }
+
+    [Fact]
+    public void Gyro_yaw_is_flipped_from_sdl_and_user_signs_apply_on_top()
+    {
+        using var dsu = new DsuServer();
+        var rad = new System.Numerics.Vector3(1, 1, 1);
+        var deg = dsu.GyroDegrees(rad);
+        Assert.True(deg.X > 0 && deg.Y < 0 && deg.Z > 0);
+        dsu.GyroSign = new System.Numerics.Vector3(-1, -1, -1);
+        deg = dsu.GyroDegrees(rad);
+        Assert.True(deg.X < 0 && deg.Y > 0 && deg.Z < 0);
+    }
 }
