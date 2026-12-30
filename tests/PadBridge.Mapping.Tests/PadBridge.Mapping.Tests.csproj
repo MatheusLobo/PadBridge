@@ -10,5 +10,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\PadBridge.Mapping\PadBridge.Mapping.csproj" />
+    <ProjectReference Include="..\..\src\PadBridge.Output\PadBridge.Output.csproj" />
   </ItemGroup>
 </Project>

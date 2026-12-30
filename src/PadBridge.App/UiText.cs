@@ -11,6 +11,7 @@ public static class UiText
         (OutputMode.Xbox360, "Xbox 360"),
         (OutputMode.DualShock4, "PS4 (DualShock 4)"),
         (OutputMode.DualSenseAsDs4, "PS5 (como DualShock 4)"),
+        (OutputMode.SwitchDsu, "Switch Pro + giroscópio (DSU)"),
     };
 
     public static string OutputLabel(OutputMode m) => OutputModes.First(x => x.mode == m).label;

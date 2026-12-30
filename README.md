@@ -55,7 +55,15 @@ O app restaura o controle sozinho ao fechar, ao mudar para o modo teclado e na p
 | Xbox 360 | ViGEmBus (XInput) |
 | PS4 (DualShock 4) | ViGEmBus |
 | PS5 (como DualShock 4) | O ViGEmBus não tem alvo DualSense. Os jogos recebem um DS4, que aceitam normalmente. |
-| Switch Pro + giroscópio | Planejado: servidor DSU/Cemuhook em `localhost:26760` para emuladores |
+| Switch Pro + giroscópio (DSU) | Para emuladores: Xbox 360 virtual para os botões e servidor DSU (Cemuhook) em `127.0.0.1:26760` com giroscópio e acelerômetro |
+
+### Giroscópio nos emuladores (DSU)
+
+1. No PadBridge, escolha a saída **Switch Pro + giroscópio (DSU)**.
+2. No emulador, ative a entrada de movimento **DSU / Cemuhook / UDP** com o servidor `127.0.0.1` e a porta `26760`. No Cemu, Ryujinx e Dolphin, isso fica nas configurações de controle.
+3. Os botões podem vir tanto do Xbox 360 virtual quanto do próprio DSU.
+
+Se algum eixo sair invertido, ajuste `dsuGyroSign` e `dsuAccelSign` (cada eixo `1` ou `-1`) no `settings.json` e troque de modo e volte para aplicar. A porta fica em `dsuPort`. Não deixe dois servidores DSU abertos ao mesmo tempo, como DS4Windows ou BetterJoy: eles disputam a mesma porta.
 
 ## Onde ficam os arquivos
 

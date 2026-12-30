@@ -1,3 +1,4 @@
+using PadBridge.Output;
 using PadBridge.Core;
 
 namespace PadBridge.App;
@@ -17,7 +18,17 @@ public sealed class AppSettings
     public bool ShowDiagnostics { get; set; }
     /// <summary>Hints extras do SDL3 (avançado, para testar controles). Ex.: "SDL_JOYSTICK_HIDAPI_XBOX": "1".</summary>
     public Dictionary<string, string> SdlHints { get; set; } = new();
+    /// <summary>Porta do servidor DSU (Cemuhook) no modo Switch Pro + giroscópio.</summary>
+    public int DsuPort { get; set; } = DsuServer.DefaultPort;
+    /// <summary>Sinal de cada eixo enviado ao emulador (1 ou -1). Ajuste se o movimento sair invertido.</summary>
+    public AxisSigns DsuGyroSign { get; set; } = new(1, 1, 1);
+    public AxisSigns DsuAccelSign { get; set; } = new(-1, -1, -1);
 
     public static AppSettings Load() => Json.Load<AppSettings>(AppPaths.Settings) ?? new AppSettings();
     public void Save() => Json.Save(AppPaths.Settings, this);
+}
+
+public sealed record AxisSigns(float X, float Y, float Z)
+{
+    public System.Numerics.Vector3 ToVector() => new(Math.Sign(X) == 0 ? 1 : Math.Sign(X), Math.Sign(Y) == 0 ? 1 : Math.Sign(Y), Math.Sign(Z) == 0 ? 1 : Math.Sign(Z));
 }

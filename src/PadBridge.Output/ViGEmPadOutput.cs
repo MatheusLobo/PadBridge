@@ -58,7 +58,7 @@ public sealed class ViGEmPadOutput : IVirtualPadOutput
 
             try
             {
-                if (mode == OutputMode.Xbox360)
+                if (mode is OutputMode.Xbox360 or OutputMode.SwitchDsu)
                 {
                     var c = _client.CreateXbox360Controller();
                     c.AutoSubmitReport = false;

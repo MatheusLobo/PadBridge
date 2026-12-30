@@ -223,12 +223,13 @@ public partial class MainWindow : FluentWindow
                     IsEnabled = !needsVigem || _host.Pad.IsAvailable,
                     ToolTip = mode == OutputMode.DualSenseAsDs4
                         ? "O ViGEmBus não emula DualSense; os jogos recebem um DualShock 4."
+                        : mode == OutputMode.SwitchDsu
+                        ? "Para emuladores (Cemu, Ryujinx, Dolphin…): Xbox 360 virtual para os botões e servidor DSU em 127.0.0.1:26760 para o giroscópio."
                         : needsVigem && !_host.Pad.IsAvailable ? _host.Pad.UnavailableReason : null,
                 };
                 OutputCombo.Items.Add(item);
                 if (mode == _host.ActiveProfile.OutputMode) OutputCombo.SelectedItem = item;
             }
-            OutputCombo.Items.Add(new ComboBoxItem { Content = "Switch Pro + giroscópio (em breve)", IsEnabled = false });
 
             VibrationCheck.IsChecked = _host.Settings.Vibration;
             HidHideCheck.IsChecked = _host.Settings.HidHideEnabled;
@@ -306,6 +307,10 @@ public partial class MainWindow : FluentWindow
             action = "Baixar ViGEmBus";
             _bannerAction = () => OpenUrl("https://github.com/nefarius/ViGEmBus/releases");
         }
+        else if (mode == OutputMode.SwitchDsu && _host.Dsu.Error is { } dsuError)
+        {
+            Set(BannerBad, SymbolRegular.ShieldError24, "Servidor de giroscópio (DSU) não iniciou: " + dsuError);
+        }
         else if (!_host.Settings.HidHideEnabled)
         {
             Set(BannerWarn, SymbolRegular.Eye24, "Controle físico visível: os jogos podem ver dois controles (físico + virtual).");
@@ -325,7 +330,9 @@ public partial class MainWindow : FluentWindow
                 _bannerAction = () => ToggleStartup(true);
                 break;
             case CloakStatus.Active:
-                Set(BannerOk, SymbolRegular.EyeOff24, $"Controle oculto do Windows, só o virtual aparece nos jogos ({device.Name} · {UiText.OutputLabel(mode)})");
+                Set(BannerOk, SymbolRegular.EyeOff24, mode == OutputMode.SwitchDsu
+                    ? $"Controle oculto. Nos emuladores: botões pelo Xbox 360 virtual, giroscópio pelo DSU em 127.0.0.1:{_host.Dsu.Port}"
+                    : $"Controle oculto do Windows, só o virtual aparece nos jogos ({device.Name} · {UiText.OutputLabel(mode)})");
                 action = "Restaurar";
                 _bannerAction = () => _host.SetHidHideEnabled(false);
                 break;

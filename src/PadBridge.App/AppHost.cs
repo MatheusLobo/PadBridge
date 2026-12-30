@@ -30,6 +30,7 @@ public sealed class AppHost : IDisposable
     public SendInputOutput Keyboard { get; } = new();
     public HidHideService HidHide { get; } = new();
     public BatteryTracker Battery { get; } = new();
+    public DsuServer Dsu { get; } = new();
 
     public List<Profile> Profiles { get; private set; } = new();
     public Profile ActiveProfile { get; private set; } = DefaultProfiles.X360Padrao();
@@ -61,7 +62,7 @@ public sealed class AppHost : IDisposable
         Pad.Rumble += OnRumble;
         Engine.NextProfileRequested += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(NextProfile);
         HidHide.StatusChanged += RaiseChanged;
-        Battery.Changed += _ => RaiseChanged();
+        Battery.Changed += _ => { UpdateDsuDevice(); RaiseChanged(); };
 
         Input.SetIgnoredDevices(Pad.VirtualDeviceIds);
         Input.DeviceAdded += OnDeviceAdded;
@@ -98,6 +99,7 @@ public sealed class AppHost : IDisposable
             Engine.ReleaseAll();
             Pad.Disconnect();       // o jogo percebe a desconexão
             Battery.OnDisconnected();
+            UpdateDsuDevice();
             // O HidHide continua ativo: ao reconectar, o controle já volta oculto.
         }
         RaiseChanged();
@@ -116,6 +118,7 @@ public sealed class AppHost : IDisposable
             HidHide.Release();
         }
         Battery.OnConnected();
+        UpdateDsuDevice();
         PushToEngine();
         Input.Select(info.Id);
         ApplyOutputMode();
@@ -134,6 +137,7 @@ public sealed class AppHost : IDisposable
     {
         var pad = Engine.Process(s, s.TimestampMs);
         if (Pad.ConnectedMode is not null) Pad.Submit(pad);
+        if (Dsu.IsRunning) Dsu.Update(pad, s.Gyro, s.Accel, s.TimestampMs * 1000);
 
         // Cópia para a interface no máximo ~30 vezes por segundo.
         if (s.TimestampMs - _lastUiCopyMs >= 33)
@@ -164,6 +168,15 @@ public sealed class AppHost : IDisposable
 
         if (!virtualMode || !_deviceConnected) Pad.Disconnect();
         else Pad.Connect(mode);
+
+        if (mode == OutputMode.SwitchDsu)
+        {
+            Dsu.GyroSign = Settings.DsuGyroSign.ToVector();
+            Dsu.AccelSign = Settings.DsuAccelSign.ToVector();
+            Dsu.Start(Settings.DsuPort);
+            UpdateDsuDevice();
+        }
+        else Dsu.Stop();
 
         var device = ActiveDevice;
         Task.Run(() =>
@@ -298,6 +311,16 @@ public sealed class AppHost : IDisposable
         StickSources = m.StickSources.ToDictionary(kv => kv.Key, kv => new StickSources { X = kv.Value.X, Y = kv.Value.Y }),
     };
 
+    private void UpdateDsuDevice()
+    {
+        var b = Battery.Current;
+        bool full = b.Full || b.Percent >= 100;
+        Dsu.SetDevice(
+            _deviceConnected,
+            ActiveDevice?.Connection != ConnectionKind.Wired,
+            DsuServer.BatteryFrom(b.Percent, b.Charge == ChargeIndicator.Charging && !full, b.Charge != ChargeIndicator.None && full));
+    }
+
     public void SaveSettings()
     {
         try { Settings.Save(); }
@@ -318,6 +341,7 @@ public sealed class AppHost : IDisposable
         Input.Dispose();          // para a thread de input
         Engine.ReleaseAll();      // nada fica apertado
         Pad.Dispose();
+        Dsu.Dispose();
         HidHide.Release();        // controle físico visível de novo
         if (ProfileDirty) SaveActiveProfile();
         SaveSettings();

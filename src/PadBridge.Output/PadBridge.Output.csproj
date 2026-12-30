@@ -9,4 +9,7 @@
   <ItemGroup>
     <ProjectReference Include="..\PadBridge.Core\PadBridge.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="PadBridge.Mapping.Tests" />
+  </ItemGroup>
 </Project>

@@ -12,6 +12,8 @@ public enum OutputMode
     DualShock4,
     /// <summary>"PS5": o ViGEmBus não tem alvo DualSense, então emula um DualShock 4.</summary>
     DualSenseAsDs4,
+    /// <summary>Para emuladores: Xbox 360 virtual para os botões + servidor DSU (Cemuhook) com o giroscópio.</summary>
+    SwitchDsu,
 }
 
 /// <summary>Um perfil de mapeamento, salvo como JSON em %APPDATA%\PadBridge\profiles.</summary>
