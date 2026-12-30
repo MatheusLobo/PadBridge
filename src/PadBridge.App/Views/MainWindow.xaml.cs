@@ -29,6 +29,11 @@ public partial class MainWindow : FluentWindow
     private readonly DispatcherTimer _timer;
     private readonly Dictionary<string, (Button button, TextBlock label, TextBlock text)> _chips = new();
     private readonly Dictionary<string, Ellipse> _stickDots = new();
+    private readonly Rectangle[] _gyroBars = new Rectangle[3];
+    private readonly TextBlock[] _gyroValues = new TextBlock[3];
+    private Ellipse? _tiltDot;
+    private TextBlock? _motionStatus;
+    private const double GyroBarHalf = 62;
     private bool _updating;
     private bool _refreshQueued;
     private bool? _startupTaskExists;
@@ -69,6 +74,7 @@ public partial class MainWindow : FluentWindow
         RightColumn.Children.Add(Group("Botões de ação", 2, Slots.Y, Slots.X, Slots.B, Slots.A));
         RightColumn.Children.Add(StickGroup("Analógico direito", Slots.RightStick, Slots.R3));
         RightColumn.Children.Add(Group("Borboleta direita · R5", 1, Slots.R5));
+        RightColumn.Children.Add(MotionGroup());
 
         CenterRow.Children.Add(Group("Centrais", 4, Slots.View, Slots.Home, Slots.Menu, Slots.Star));
     }
@@ -97,6 +103,87 @@ public partial class MainWindow : FluentWindow
         var c1 = Chip(stick); Grid.SetColumn(c1, 1); grid.Children.Add(c1);
         var c2 = Chip(press); Grid.SetColumn(c2, 2); grid.Children.Add(c2);
         return GroupBorder(title, grid);
+    }
+
+    /// <summary>Prévia ao vivo do giroscópio: nível de bolha (inclinação) e barras de rotação em graus/s.</summary>
+    private Border MotionGroup()
+    {
+        var accent = (Brush)FindResource("PadAccent");
+        var level = new Canvas { Width = 54, Height = 54, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Top };
+        level.Children.Add(new Ellipse { Width = 54, Height = 54, Stroke = accent, StrokeThickness = 2 });
+        level.Children.Add(new Line { X1 = 27, Y1 = 8, X2 = 27, Y2 = 46, Stroke = Brushes.White, Opacity = 0.2 });
+        level.Children.Add(new Line { X1 = 8, Y1 = 27, X2 = 46, Y2 = 27, Stroke = Brushes.White, Opacity = 0.2 });
+        _tiltDot = new Ellipse { Width = 10, Height = 10, Fill = Brushes.White };
+        Canvas.SetLeft(_tiltDot, 22); Canvas.SetTop(_tiltDot, 22);
+        level.Children.Add(_tiltDot);
+        level.ToolTip = "Inclinação (acelerômetro): o ponto vai para o lado que o controle inclina.";
+
+        var bars = new StackPanel();
+        string[] names = { "Pitch", "Yaw", "Roll" };
+        string[] tips = { "Girar para frente/trás", "Girar para os lados (como volante deitado)", "Inclinar para os lados (como volante)" };
+        for (int i = 0; i < 3; i++)
+        {
+            var row = new DockPanel { Margin = new Thickness(0, 1, 0, 1), ToolTip = tips[i] };
+            var name = new TextBlock { Text = names[i], Width = 36, FontSize = 11, Opacity = 0.75, VerticalAlignment = VerticalAlignment.Center };
+            var value = new TextBlock { Width = 58, FontSize = 11, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, FontFamily = new FontFamily("Consolas") };
+            DockPanel.SetDock(name, Dock.Left);
+            DockPanel.SetDock(value, Dock.Right);
+            var track = new Canvas { Width = GyroBarHalf * 2, Height = 8, Background = new SolidColorBrush(Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF)), VerticalAlignment = VerticalAlignment.Center };
+            track.Children.Add(new Rectangle { Width = 1, Height = 8, Fill = Brushes.White, Opacity = 0.35, Margin = new Thickness(GyroBarHalf, 0, 0, 0) });
+            var bar = new Rectangle { Height = 8, Fill = accent, Width = 0 };
+            Canvas.SetLeft(bar, GyroBarHalf);
+            track.Children.Add(bar);
+            row.Children.Add(name);
+            row.Children.Add(value);
+            row.Children.Add(track);
+            bars.Children.Add(row);
+            _gyroBars[i] = bar;
+            _gyroValues[i] = value;
+        }
+        _motionStatus = new TextBlock { FontSize = 11, Opacity = 0.75, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
+        bars.Children.Add(_motionStatus);
+
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        grid.Children.Add(level);
+        Grid.SetColumn(bars, 1);
+        grid.Children.Add(bars);
+        return GroupBorder("Movimento (giroscópio)", grid);
+    }
+
+    private void UpdateMotion(InputSnapshot? snap)
+    {
+        if (_tiltDot is null || _motionStatus is null) return;
+        var device = _host.ActiveDevice;
+        bool hasGyro = device?.HasGyro == true && snap is not null;
+
+        const float RadToDeg = 180f / MathF.PI;
+        const float FullScale = 360f;   // graus/s no fim da barra
+        for (int i = 0; i < 3; i++)
+        {
+            float deg = !hasGyro ? 0 : (i == 0 ? snap!.Gyro.X : i == 1 ? snap!.Gyro.Y : snap!.Gyro.Z) * RadToDeg;
+            double w = Math.Min(Math.Abs(deg) / FullScale, 1) * GyroBarHalf;
+            _gyroBars[i].Width = w;
+            Canvas.SetLeft(_gyroBars[i], deg >= 0 ? GyroBarHalf : GyroBarHalf - w);
+            _gyroValues[i].Text = hasGyro ? $"{deg,5:+0;-0;0}°/s" : "—";
+        }
+
+        double tx = 0, ty = 0;
+        if (hasGyro && snap!.Accel.LengthSquared() > 1)
+        {
+            var a = System.Numerics.Vector3.Normalize(snap.Accel);
+            tx = Math.Clamp(a.X, -1, 1);
+            ty = Math.Clamp(a.Z, -1, 1);
+        }
+        Canvas.SetLeft(_tiltDot, 22 + tx * 22);
+        Canvas.SetTop(_tiltDot, 22 + ty * 22);
+
+        _motionStatus.Text =
+            device is null || !_host.DeviceConnected ? "Ligue o controle para ver o movimento."
+            : device.HasGyro != true ? "Este controle não informa giroscópio no modo atual."
+            : _host.Dsu.IsRunning ? $"Enviando aos emuladores (DSU 127.0.0.1:{_host.Dsu.Port}) · {_host.Dsu.ClientCount} conectado(s)"
+            : "Para usar nos emuladores, escolha a saída \"Switch Pro + giroscópio (DSU)\".";
     }
 
     private Border GroupBorder(string title, UIElement content)
@@ -405,6 +492,7 @@ public partial class MainWindow : FluentWindow
                 Canvas.SetTop(dot, 22 + y * 22);
             }
         }
+        UpdateMotion(snap);
         if (DiagText.Visibility == Visibility.Visible) DiagText.Text = Diagnostics(snap);
     }
 
