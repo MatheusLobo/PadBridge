@@ -237,6 +237,7 @@ public sealed class AppHost : IDisposable
         AutoApp = autoApp;
         if (ReferenceEquals(p, ActiveProfile)) { RaiseChanged(); return; }
         ActiveProfile = p;
+        EditLayer = -1;
         PushToEngine();
         ApplyOutputMode();
     }
@@ -306,6 +307,62 @@ public sealed class AppHost : IDisposable
         ApplyOutputMode();
     }
 
+    // ---------- Camadas ----------
+
+    public const int MaxLayers = 4;
+
+    /// <summary>Camada que a janela está editando (-1 = base).</summary>
+    public int EditLayer { get; private set; } = -1;
+
+    /// <summary>A camada em edição, ou null na base.</summary>
+    public Layer? EditingLayer => EditLayer >= 0 && EditLayer < ActiveProfile.Layers.Count ? ActiveProfile.Layers[EditLayer] : null;
+
+    public void SetEditLayer(int index)
+    {
+        EditLayer = index >= 0 && index < ActiveProfile.Layers.Count ? index : -1;
+        RaiseChanged();
+    }
+
+    /// <summary>Cria uma camada ativada por um botão livre (de preferência as borboletas e L4/R4).</summary>
+    public void AddLayer()
+    {
+        var layers = ActiveProfile.Layers;
+        if (layers.Count >= MaxLayers) return;
+        var used = layers.Select(l => l.HoldSlot).ToHashSet();
+        var hold = new[] { Slots.L5, Slots.R5, Slots.L4, Slots.R4 }.Concat(Slots.Buttons).First(s => !used.Contains(s));
+        int n = 2;
+        while (layers.Any(l => l.Name == $"Camada {n}")) n++;
+        layers.Add(new Layer { Name = $"Camada {n}", HoldSlot = hold });
+        EditLayer = layers.Count - 1;
+        MarkDirty();
+    }
+
+    public void RenameLayer(int index, string name)
+    {
+        if (index < 0 || index >= ActiveProfile.Layers.Count || string.IsNullOrWhiteSpace(name)) return;
+        ActiveProfile.Layers[index].Name = name.Trim();
+        MarkDirty();
+    }
+
+    /// <summary>Troca o botão que ativa a camada. Se outra camada usava esse botão, as duas trocam entre si.</summary>
+    public void SetLayerHold(int index, string slot)
+    {
+        var layers = ActiveProfile.Layers;
+        if (index < 0 || index >= layers.Count || layers[index].HoldSlot == slot) return;
+        var other = layers.FirstOrDefault(l => l.HoldSlot == slot);
+        if (other is not null) other.HoldSlot = layers[index].HoldSlot;
+        layers[index].HoldSlot = slot;
+        MarkDirty();
+    }
+
+    public void DeleteLayer(int index)
+    {
+        if (index < 0 || index >= ActiveProfile.Layers.Count) return;
+        ActiveProfile.Layers.RemoveAt(index);
+        EditLayer = -1;
+        MarkDirty();
+    }
+
     /// <summary>A interface alterou o perfil ativo: aplica na hora (o Engine recebe uma cópia).</summary>
     public void MarkDirty()
     {
@@ -347,6 +404,7 @@ public sealed class AppHost : IDisposable
         ActiveProfile.Bindings.Clear();
         ActiveProfile.Sticks.Clear();
         ActiveProfile.Layers.Clear();
+        EditLayer = -1;
         MarkDirty();
     }
 

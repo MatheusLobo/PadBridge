@@ -36,6 +36,9 @@ public sealed class MappingEngine
 
     public Profile Profile => _profile;
 
+    /// <summary>Camada em uso agora (-1 = base). Lido pela interface para acender a camada ativa.</summary>
+    public int ActiveLayer => Volatile.Read(ref _activeLayer);
+
     /// <summary>Agenda a troca de perfil/mapa físico; aplicada com segurança na thread de input.</summary>
     public void SetProfile(Profile profile, DeviceMap map) => Interlocked.Exchange(ref _pending, new Pending(profile, map));
 
@@ -78,7 +81,7 @@ public sealed class MappingEngine
             // Ao trocar de camada, solta o que a camada anterior segurava para nada ficar preso.
             foreach (var m in _machines.Values) m.Reset();
             _exec.ReleaseAll();
-            _activeLayer = layer;
+            Volatile.Write(ref _activeLayer, layer);
         }
 
         foreach (var slot in Slots.Buttons)
@@ -123,8 +126,8 @@ public sealed class MappingEngine
 
     private ButtonBinding BindingFor(string slot, int layer)
     {
-        // Camada sem ação para o slot herda da base.
-        if (layer >= 0 && _profile.Layers[layer].Bindings.TryGetValue(slot, out var lb) && !lb.IsEmpty) return lb;
+        // Camada sem entrada para o slot herda da base; uma entrada vazia desliga o botão nessa camada.
+        if (layer >= 0 && _profile.Layers[layer].Bindings.TryGetValue(slot, out var lb)) return lb;
         // Na base, uma entrada vazia é "desligado" de propósito; sem entrada, vale o comportamento natural.
         if (_profile.Bindings.TryGetValue(slot, out var b)) return b;
         return DefaultBinding(slot, _profile.OutputMode);

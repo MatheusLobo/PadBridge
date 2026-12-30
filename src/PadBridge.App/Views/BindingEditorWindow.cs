@@ -16,6 +16,7 @@ public sealed class BindingEditorWindow : FluentWindow
 {
     private readonly AppHost _host;
     private readonly string _slot;
+    private readonly Layer? _layer;
     private readonly ActionPicker _tap, _hold, _double;
     private readonly TextBlock _sourceText = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _detectStatus = new() { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Opacity = 0.8 };
@@ -26,7 +27,8 @@ public sealed class BindingEditorWindow : FluentWindow
         _host = host;
         _slot = slot;
         var mode = host.ActiveProfile.OutputMode;
-        Title = $"Botão {Slots.DisplayName(slot)}";
+        _layer = host.EditingLayer;
+        Title = _layer is null ? $"Botão {Slots.DisplayName(slot)}" : $"Botão {Slots.DisplayName(slot)} · {_layer.Name}";
         Width = 760;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
@@ -37,7 +39,9 @@ public sealed class BindingEditorWindow : FluentWindow
         _hold = new ActionPicker(mode);
         _double = new ActionPicker(mode);
 
-        var current = host.ActiveProfile.Bindings.TryGetValue(slot, out var b) ? b : MappingEngine.DefaultBinding(slot, mode);
+        var baseBinding = host.ActiveProfile.Bindings.TryGetValue(slot, out var b) ? b : MappingEngine.DefaultBinding(slot, mode);
+        // Na camada, começa pelo que já existe nela; se não houver, parte do que o botão faz na base.
+        var current = _layer is not null && _layer.Bindings.TryGetValue(slot, out var lb) ? lb : baseBinding;
         _tap.Set(current.Tap);
         _hold.Set(current.Hold);
         _double.Set(current.DoubleTap);
@@ -46,6 +50,18 @@ public sealed class BindingEditorWindow : FluentWindow
 
         var header = new TextBlock { Text = Title, FontSize = 20, Margin = new Thickness(0, 0, 0, 12) };
         root.Children.Add(header);
+        if (_layer is not null)
+        {
+            bool own = _layer.Bindings.ContainsKey(slot);
+            root.Children.Add(new TextBlock
+            {
+                Text = $"Ação enquanto você segura {Slots.DisplayName(_layer.HoldSlot)}. "
+                    + (own ? "Este botão tem ação própria nesta camada." : "Hoje ele faz o mesmo que na base."),
+                TextWrapping = TextWrapping.Wrap,
+                Opacity = 0.75,
+                Margin = new Thickness(0, -6, 0, 12),
+            });
+        }
 
         var sourceRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 16) };
         var detect = new UiButton { Content = "Trocar botão físico", Margin = new Thickness(10, 0, 0, 0) };
@@ -73,8 +89,15 @@ public sealed class BindingEditorWindow : FluentWindow
         });
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        var defaults = new UiButton { Content = "Padrão", Margin = new Thickness(0, 0, 6, 0), ToolTip = "Volta ao comportamento natural deste botão" };
-        defaults.Click += (_, _) => { host.ActiveProfile.Bindings.Remove(slot); host.MarkDirty(); Close(); };
+        var defaults = _layer is null
+            ? new UiButton { Content = "Padrão", Margin = new Thickness(0, 0, 6, 0), ToolTip = "Volta ao comportamento natural deste botão" }
+            : new UiButton { Content = "Igual à base", Margin = new Thickness(0, 0, 6, 0), ToolTip = "Tira a ação própria: nesta camada o botão faz o mesmo que na base" };
+        defaults.Click += (_, _) =>
+        {
+            (_layer?.Bindings ?? host.ActiveProfile.Bindings).Remove(slot);
+            host.MarkDirty();
+            Close();
+        };
         var cancel = new UiButton { Content = "Cancelar", Margin = new Thickness(0, 0, 6, 0) };
         cancel.Click += (_, _) => Close();
         var save = new UiButton { Content = "Aplicar", Appearance = ControlAppearance.Primary, IsDefault = false };
@@ -102,7 +125,7 @@ public sealed class BindingEditorWindow : FluentWindow
     private void Save()
     {
         var binding = new ButtonBinding { Tap = _tap.Get(), Hold = _hold.Get(), DoubleTap = _double.Get() };
-        _host.ActiveProfile.Bindings[_slot] = binding; // vazio = desligado de propósito
+        (_layer?.Bindings ?? _host.ActiveProfile.Bindings)[_slot] = binding; // vazio = desligado de propósito
         _host.MarkDirty();
         Close();
     }

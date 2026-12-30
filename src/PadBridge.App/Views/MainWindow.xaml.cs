@@ -31,6 +31,8 @@ public partial class MainWindow : FluentWindow
     private readonly Dictionary<string, Ellipse> _stickDots = new();
     private readonly Rectangle[] _gyroBars = new Rectangle[3];
     private readonly TextBlock[] _gyroValues = new TextBlock[3];
+    private readonly List<Button> _layerButtons = new();
+    private int _shownActiveLayer = int.MinValue;
     private Ellipse? _tiltDot;
     private TextBlock? _motionStatus;
     private const double GyroBarHalf = 62;
@@ -333,6 +335,7 @@ public partial class MainWindow : FluentWindow
             DiagText.Visibility = _host.Settings.ShowDiagnostics ? Visibility.Visible : Visibility.Collapsed;
 
             RefreshBanner();
+            RefreshLayerBar();
             RefreshChips();
         }
         finally
@@ -443,6 +446,7 @@ public partial class MainWindow : FluentWindow
         var p = _host.ActiveProfile;
         var map = _host.DeviceMap;
         var info = _host.DeviceConnected ? _host.ActiveDevice : null;
+        var layer = _host.EditingLayer;
         foreach (var (slot, chip) in _chips)
         {
             if (Slots.Sticks.Contains(slot))
@@ -450,7 +454,9 @@ public partial class MainWindow : FluentWindow
                 var st = p.StickFor(slot);
                 chip.label.Text = Slots.DisplayName(slot) is var n && n.StartsWith("Analógico") ? "Mover" : n;
                 chip.text.Text = st.Mode == StickMode.Pad && p.OutputMode == OutputMode.KeyboardMedia ? "Sem saída" : st.Describe();
-                chip.button.ToolTip = $"Zona morta {st.Deadzone:P0} · alcance {st.Range:P0}";
+                chip.button.ToolTip = $"Zona morta {st.Deadzone:P0} · alcance {st.Range:P0}"
+                    + (layer is null ? "" : "\nOs analógicos são os mesmos em todas as camadas.");
+                chip.text.Opacity = layer is null ? 1 : 0.45;
                 continue;
             }
 
@@ -462,12 +468,25 @@ public partial class MainWindow : FluentWindow
                 : source.Raw == Slots.DefaultSource(slot) ? slotName
                 : $"{slotName} · {source.DisplayName}";
 
-            var binding = p.Bindings.TryGetValue(slot, out var b) ? b : MappingEngine.DefaultBinding(slot, p.OutputMode);
-            chip.text.Text = binding.IsEmpty ? "Não definido" : UiText.DescribeBinding(binding, p.OutputMode);
-            chip.text.Opacity = available ? 1 : 0.5;
-            chip.button.ToolTip = UiText.Tooltip(binding, p.OutputMode) + (available ? "" :
-                "\n\nO controle não informa este botão no modo atual. Tente o modo D-input/Switch do controle ou use \"Trocar botão físico\".");
             Pad.SetAvailable(slot, available);
+            string unavailable = available ? "" :
+                "\n\nO controle não informa este botão no modo atual. Tente o modo D-input/Switch do controle ou use \"Trocar botão físico\".";
+
+            // Botão que ativa uma camada: não tem ação própria.
+            if (p.Layers.FirstOrDefault(l => l.HoldSlot == slot) is { } holds)
+            {
+                chip.text.Text = "⇧ " + holds.Name;
+                chip.text.Opacity = available ? 1 : 0.5;
+                chip.button.ToolTip = $"Segure para usar \"{holds.Name}\". Clique para editar a camada." + unavailable;
+                continue;
+            }
+
+            var baseBinding = p.Bindings.TryGetValue(slot, out var b) ? b : MappingEngine.DefaultBinding(slot, p.OutputMode);
+            bool inherited = layer is not null && !layer.Bindings.ContainsKey(slot);
+            var binding = layer is not null && !inherited ? layer.Bindings[slot] : baseBinding;
+            chip.text.Text = binding.IsEmpty ? (layer is not null && !inherited ? "Desligado" : "Não definido") : UiText.DescribeBinding(binding, p.OutputMode);
+            chip.text.Opacity = !available ? 0.5 : inherited ? 0.45 : 1;
+            chip.button.ToolTip = (inherited ? "Igual à base: " : "") + UiText.Tooltip(binding, p.OutputMode) + unavailable;
         }
     }
 
@@ -499,7 +518,114 @@ public partial class MainWindow : FluentWindow
             }
         }
         UpdateMotion(snap);
+        UpdateActiveLayer();
         if (DiagText.Visibility == Visibility.Visible) DiagText.Text = Diagnostics(snap);
+    }
+
+    // ---------------- Camadas ----------------
+
+    private void RefreshLayerBar()
+    {
+        var p = _host.ActiveProfile;
+        int editing = _host.EditLayer;
+        LayerBar.Children.Clear();
+        _layerButtons.Clear();
+        _shownActiveLayer = int.MinValue;
+
+        LayerBar.Children.Add(new TextBlock { Text = "Camada", VerticalAlignment = VerticalAlignment.Center, Opacity = 0.8, Margin = new Thickness(0, 0, 8, 0) });
+        for (int i = -1; i < p.Layers.Count; i++)
+        {
+            int index = i;
+            var button = new Button
+            {
+                Content = i < 0 ? "Base" : $"{p.Layers[i].Name} · {Slots.DisplayName(p.Layers[i].HoldSlot)}",
+                Appearance = i == editing ? ControlAppearance.Primary : ControlAppearance.Secondary,
+                Margin = new Thickness(0, 2, 6, 2),
+                ToolTip = i < 0 ? "Ações normais dos botões" : $"Ações enquanto você segura {Slots.DisplayName(p.Layers[i].HoldSlot)}",
+            };
+            button.Click += (_, _) => _host.SetEditLayer(index);
+            _layerButtons.Add(button);
+            LayerBar.Children.Add(button);
+        }
+
+        var add = new Button
+        {
+            Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = SymbolRegular.Add24 },
+            Content = p.Layers.Count == 0 ? "Nova camada" : null,
+            Margin = new Thickness(0, 2, 6, 2),
+            IsEnabled = p.Layers.Count < AppHost.MaxLayers,
+            ToolTip = p.Layers.Count < AppHost.MaxLayers ? "Nova camada" : $"Máximo de {AppHost.MaxLayers} camadas",
+        };
+        add.Click += (_, _) => _host.AddLayer();
+        LayerBar.Children.Add(add);
+
+        if (_host.EditingLayer is { } layer)
+        {
+            LayerBar.Children.Add(new TextBlock { Text = "Segurar", VerticalAlignment = VerticalAlignment.Center, Opacity = 0.8, Margin = new Thickness(12, 0, 6, 0) });
+            var hold = new ComboBox { Width = 120, Margin = new Thickness(0, 2, 6, 2) };
+            foreach (var slot in Slots.Buttons)
+            {
+                var item = new ComboBoxItem { Content = Slots.DisplayName(slot), Tag = slot };
+                hold.Items.Add(item);
+                if (slot == layer.HoldSlot) hold.SelectedItem = item;
+            }
+            hold.SelectionChanged += (_, _) =>
+            {
+                if (_updating || hold.SelectedItem is not ComboBoxItem { Tag: string s }) return;
+                _host.SetLayerHold(editing, s);
+            };
+            LayerBar.Children.Add(hold);
+
+            var rename = new Button { Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = SymbolRegular.Rename24 }, ToolTip = "Renomear camada", Margin = new Thickness(0, 2, 6, 2) };
+            rename.Click += (_, _) =>
+            {
+                var name = PromptWindow.Ask(this, "Renomear camada", "Nome da camada", layer.Name);
+                if (name is not null) _host.RenameLayer(editing, name);
+            };
+            LayerBar.Children.Add(rename);
+
+            var delete = new Button { Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = SymbolRegular.Delete24 }, ToolTip = "Excluir camada", Margin = new Thickness(0, 2, 0, 2) };
+            delete.Click += (_, _) =>
+            {
+                if (MessageBox.Show(this, $"Excluir a camada \"{layer.Name}\"?", "PadBridge",
+                        MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+                    _host.DeleteLayer(editing);
+            };
+            LayerBar.Children.Add(delete);
+
+            LayerHint.Text = $"Editando \"{layer.Name}\": vale enquanto você segura {Slots.DisplayName(layer.HoldSlot)}. "
+                + "Botões em cinza fazem o mesmo que na base.";
+        }
+        else
+        {
+            LayerHint.Text = p.Layers.Count == 0
+                ? "Camadas dão uma segunda função aos botões enquanto você segura outro, por exemplo L5."
+                : "";
+        }
+        LayerHint.Visibility = LayerHint.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>Acende a camada que está em uso agora no controle.</summary>
+    private void UpdateActiveLayer()
+    {
+        int active = _host.DeviceConnected ? _host.Engine.ActiveLayer : -1;
+        if (active == _shownActiveLayer) return;
+        _shownActiveLayer = active;
+        var accent = (Brush)FindResource("PadAccent");
+        for (int i = 0; i < _layerButtons.Count; i++)
+        {
+            var b = _layerButtons[i];
+            if (active >= 0 && i - 1 == active)
+            {
+                b.BorderBrush = accent;
+                b.BorderThickness = new Thickness(2);
+            }
+            else
+            {
+                b.ClearValue(Control.BorderBrushProperty);
+                b.ClearValue(Control.BorderThicknessProperty);
+            }
+        }
     }
 
     private string Diagnostics(InputSnapshot? s)
@@ -530,6 +656,12 @@ public partial class MainWindow : FluentWindow
 
     private void OpenEditor(string slot)
     {
+        int holdsLayer = _host.ActiveProfile.Layers.FindIndex(l => l.HoldSlot == slot);
+        if (holdsLayer >= 0)
+        {
+            _host.SetEditLayer(holdsLayer);
+            return;
+        }
         Window editor = Slots.Sticks.Contains(slot)
             ? new StickEditorWindow(_host, slot)
             : new BindingEditorWindow(_host, slot);

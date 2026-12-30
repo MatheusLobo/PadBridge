@@ -32,6 +32,10 @@ O modo **Teclado e mídia** funciona sem ViGEmBus e sem HidHide.
 4. Se um botão extra (L4, R4, borboletas L5/R5) aparecer como "não detectado neste modo", abra o editor dele e use **Trocar botão físico**: aperte o botão no controle e o app aprende qual entrada usar.
 5. Marque **Iniciar com o Windows**. O Windows pede permissão de administrador **uma vez**. Depois disso o app sobe no logon, direto na bandeja, sem perguntar de novo.
 
+### Camadas
+
+Uma camada dá uma segunda função aos botões enquanto você segura outro, por exemplo L5. Acima do desenho, clique em **+ Nova camada**: ela já vem ativada por um botão livre (L5, R5, L4 ou R4) e dá para trocar em **Segurar**. Com a camada selecionada, clique nos botões para definir o que eles fazem nela. Botões em cinza fazem o mesmo que na base; **Igual à base** desfaz a ação própria de um botão. Enquanto você segura o botão da camada no controle, ela acende na barra. Os analógicos são os mesmos em todas as camadas, e cada perfil pode ter até 4 camadas.
+
 ### Perfil automático por jogo
 
 Clique em **Programas**, ao lado do perfil, e adicione os jogos ou programas que devem usar esse perfil. Dá para escolher entre os programas abertos, digitar o nome do `.exe` ou procurar o arquivo. Quando um deles fica em primeiro plano, o PadBridge troca de perfil sozinho e mostra um selo "Automático". Ao sair dele, volta o perfil que você escolheu à mão. Cada programa pertence a um único perfil, e a troca automática pode ser desligada na mesma tela.

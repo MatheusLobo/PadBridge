@@ -154,6 +154,32 @@ public class MappingEngineTests
     }
 
     [Fact]
+    public void Layer_without_entry_inherits_base_and_empty_entry_disables()
+    {
+        var p = new Profile { OutputMode = OutputMode.KeyboardMedia };
+        p.Bindings[Slots.A] = new ButtonBinding { Tap = ActionSpec.Key(VKey.X) };
+        p.Bindings[Slots.B] = new ButtonBinding { Tap = ActionSpec.Key(VKey.Z) };
+        p.Layers.Add(new Layer { HoldSlot = Slots.L5, Bindings = { [Slots.B] = new ButtonBinding() } });
+        var (e, o) = Create(p);
+        e.Process(Snap(PadButton.LeftPaddle2, PadButton.South, PadButton.East), 0);
+        Assert.Equal(0, e.ActiveLayer);
+        Assert.Contains("+X", o.Events);      // A: sem entrada na camada, usa a da base
+        Assert.DoesNotContain("+Z", o.Events); // B: entrada vazia na camada, desligado
+    }
+
+    [Fact]
+    public void Releasing_layer_button_returns_to_base()
+    {
+        var p = new Profile { OutputMode = OutputMode.KeyboardMedia };
+        p.Layers.Add(new Layer { HoldSlot = Slots.R5 });
+        var (e, _) = Create(p);
+        e.Process(Snap(PadButton.RightPaddle2), 0);
+        Assert.Equal(0, e.ActiveLayer);
+        e.Process(Snap(), 16);
+        Assert.Equal(-1, e.ActiveLayer);
+    }
+
+    [Fact]
     public void Stick_shape_applies_deadzone_and_range()
     {
         Assert.Equal((0f, 0f), StickProcessor.Shape(0.1f, 0f, 0.15f, 0.95f));
