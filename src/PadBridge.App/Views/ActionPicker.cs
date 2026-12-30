@@ -35,12 +35,14 @@ public sealed class ActionPicker : StackPanel
     private readonly ComboBox _media = new() { MinWidth = 160 };
     private readonly ComboBox _pad = new() { MinWidth = 160 };
     private readonly TextBox _path = new() { MinWidth = 220 };
+    private readonly StackPanel _modsRow = new() { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
     private bool _capturing;
 
     public ActionPicker(OutputMode mode)
     {
         _mode = mode;
-        Orientation = Orientation.Horizontal;
+        // Linha 1: tipo + detalhe + turbo. Linha 2 (só para teclas): Ctrl/Shift/Alt/Win, para não cortar na direita.
+        Orientation = Orientation.Vertical;
 
         foreach (var (t, label) in Types) _type.Items.Add(new ComboBoxItem { Content = label, Tag = t });
         _type.SelectionChanged += (_, _) => ShowDetail();
@@ -50,11 +52,11 @@ public sealed class ActionPicker : StackPanel
         {
             Content = VKeyNames.Display(m),
             MinWidth = 0,
-            Margin = new Thickness(10, 0, 0, 0),
+            Margin = new Thickness(0, 0, 14, 0),
             VerticalAlignment = VerticalAlignment.Center,
             ToolTip = "Segurar junto com a tecla",
         }).ToArray();
-        _key.Items.Add(new ComboBoxItem { Content = "(só modificadores)", Tag = VKey.None });
+        _key.Items.Add(new ComboBoxItem { Content = "Escolha a tecla", Tag = VKey.None, ToolTip = "Sem tecla: envia só Ctrl/Shift/Alt/Win marcados" });
         foreach (var k in Enum.GetValues<VKey>().Where(k => k != VKey.None && !Modifiers.Contains(k) && k is not (VKey.RightCtrl or VKey.RightShift or VKey.RightAlt or VKey.RightWin)))
             _key.Items.Add(new ComboBoxItem { Content = $"{VKeyNames.Display(k)}", Tag = k, ToolTip = k.ToString() });
         _capture.Click += (_, _) => StartCapture();
@@ -63,9 +65,15 @@ public sealed class ActionPicker : StackPanel
         foreach (var m in Enum.GetValues<MediaKey>()) _media.Items.Add(new ComboBoxItem { Content = ActionSpec.OfMedia(m).Describe(), Tag = m });
         foreach (var p in Enum.GetValues<PadControl>()) _pad.Items.Add(new ComboBoxItem { Content = UiText.PadName(p, mode), Tag = p });
 
-        Children.Add(_type);
-        Children.Add(_detail);
-        Children.Add(_turbo);
+        var line = new StackPanel { Orientation = Orientation.Horizontal };
+        line.Children.Add(_type);
+        line.Children.Add(_detail);
+        line.Children.Add(_turbo);
+        Children.Add(line);
+
+        _modsRow.Children.Add(new TextBlock { Text = "Junto com", Opacity = 0.75, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) });
+        foreach (var cb in _mods) _modsRow.Children.Add(cb);
+        Children.Add(_modsRow);
         Set(null);
     }
 
@@ -120,6 +128,7 @@ public sealed class ActionPicker : StackPanel
     {
         var type = _type.SelectedItem is ComboBoxItem { Tag: ActionType t } ? t : ActionType.None;
         _turbo.Visibility = type is ActionType.Key or ActionType.Mouse or ActionType.Pad ? Visibility.Visible : Visibility.Collapsed;
+        _modsRow.Visibility = type == ActionType.Key ? Visibility.Visible : Visibility.Collapsed;
         _detail.Content = type switch
         {
             ActionType.Key => KeyPanel(),
@@ -133,11 +142,9 @@ public sealed class ActionPicker : StackPanel
 
     private StackPanel KeyPanel()
     {
-        // A tecla vem primeiro; os modificadores (Ctrl, Shift, Alt, Win) depois.
         var p = new StackPanel { Orientation = Orientation.Horizontal };
         p.Children.Add(Detach(_key));
         p.Children.Add(Detach(_capture));
-        foreach (var cb in _mods) p.Children.Add(Detach(cb));
         return p;
     }
 

@@ -29,7 +29,7 @@ public sealed class BindingEditorWindow : FluentWindow
         var mode = host.ActiveProfile.OutputMode;
         _layer = host.EditingLayer;
         Title = _layer is null ? $"Botão {Slots.DisplayName(slot)}" : $"Botão {Slots.DisplayName(slot)} · {_layer.Name}";
-        Width = 900;
+        Width = 760;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -116,7 +116,8 @@ public sealed class BindingEditorWindow : FluentWindow
         var g = new Grid { Margin = new Thickness(0, 0, 0, 10) };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) });
         g.ColumnDefinitions.Add(new ColumnDefinition());
-        g.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
+        // Alinha com a primeira linha do seletor (a segunda, de Ctrl/Shift/Alt/Win, só aparece para teclas).
+        g.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 7, 0, 0) });
         Grid.SetColumn(picker, 1);
         g.Children.Add(picker);
         return g;
