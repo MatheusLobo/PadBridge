@@ -34,6 +34,11 @@ public sealed class AppHost : IDisposable
 
     public List<Profile> Profiles { get; private set; } = new();
     public Profile ActiveProfile { get; private set; } = DefaultProfiles.X360Padrao();
+    /// <summary>Perfil escolhido pelo usuário: a troca automática volta para ele ao sair de um programa associado.</summary>
+    public Profile ManualProfile { get; private set; } = DefaultProfiles.X360Padrao();
+    /// <summary>Programa que ativou o perfil atual automaticamente (null = escolhido à mão).</summary>
+    public string? AutoApp { get; private set; }
+    private string? _foregroundExe;
     public ControllerInfo? ActiveDevice { get; private set; }
     public bool DeviceConnected => _deviceConnected;
     public DeviceMap DeviceMap { get; private set; } = new();
@@ -58,6 +63,7 @@ public sealed class AppHost : IDisposable
         Profiles = Store.LoadAll();
         if (Profiles.Count == 0) Profiles.Add(DefaultProfiles.X360Padrao());
         ActiveProfile = Profiles.FirstOrDefault(p => p.Name == Settings.ActiveProfile) ?? Profiles[0];
+        ManualProfile = ActiveProfile;
 
         Pad.Rumble += OnRumble;
         Engine.NextProfileRequested += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(NextProfile);
@@ -216,14 +222,69 @@ public sealed class AppHost : IDisposable
 
     // ---------- Perfis ----------
 
+    /// <summary>Troca feita pelo usuário (janela, bandeja ou botão do controle).</summary>
     public void SetActiveProfile(Profile p)
     {
-        if (ProfileDirty) SaveActiveProfile();
-        ActiveProfile = p;
+        ManualProfile = p;
         Settings.ActiveProfile = p.Name;
         SaveSettings();
+        Activate(p, autoApp: null);
+    }
+
+    private void Activate(Profile p, string? autoApp)
+    {
+        if (ProfileDirty) SaveActiveProfile();
+        AutoApp = autoApp;
+        if (ReferenceEquals(p, ActiveProfile)) { RaiseChanged(); return; }
+        ActiveProfile = p;
         PushToEngine();
         ApplyOutputMode();
+    }
+
+    /// <summary>Outro programa veio para o primeiro plano (chamado na thread da interface).</summary>
+    public void OnForegroundApp(string exe)
+    {
+        _foregroundExe = exe;
+        if (!Settings.AutoProfiles) return;
+        var matched = AutoProfiles.Match(Profiles, exe);
+        var target = matched ?? ManualProfile;
+        bool switching = !ReferenceEquals(target, ActiveProfile);
+        Activate(target, matched is null ? null : exe);
+        if (switching)
+        {
+            Log.Info(matched is null ? $"Perfil de volta para \"{target.Name}\"" : $"Perfil \"{target.Name}\" ativado por {exe}");
+            ProfileSwitched?.Invoke(target);
+        }
+    }
+
+    /// <summary>Reaplica as regras ao programa em primeiro plano (depois de editar a lista de programas).</summary>
+    public void ReapplyAutoProfile()
+    {
+        if (_foregroundExe is { } exe) OnForegroundApp(exe);
+        else RaiseChanged();
+    }
+
+    public void SetAutoProfiles(bool enabled)
+    {
+        Settings.AutoProfiles = enabled;
+        SaveSettings();
+        if (enabled) ReapplyAutoProfile();
+        else Activate(ManualProfile, null);
+    }
+
+    /// <summary>Define os programas de um perfil. Um programa só pode pertencer a um perfil.</summary>
+    public void SetProfileApps(Profile target, IEnumerable<string> apps)
+    {
+        var list = apps.Select(AutoProfiles.Normalize).Distinct().ToList();
+        foreach (var other in Profiles.Where(p => !ReferenceEquals(p, target)))
+        {
+            if (other.Apps.RemoveAll(a => list.Contains(AutoProfiles.Normalize(a))) > 0)
+                Store.Save(other);
+        }
+        target.Apps = list;
+        if (ReferenceEquals(target, ActiveProfile)) SaveActiveProfile();
+        else Store.Save(target);
+        ReapplyAutoProfile();
     }
 
     public void NextProfile()
@@ -264,6 +325,7 @@ public sealed class AppHost : IDisposable
     {
         var p = ActiveProfile.DeepClone();
         p.Name = UniqueName(name);
+        p.Apps.Clear();   // um programa só ativa um perfil
         Store.Save(p);
         Profiles = Store.LoadAll();
         var created = Profiles.First(x => x.Name == p.Name);

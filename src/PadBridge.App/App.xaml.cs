@@ -13,6 +13,7 @@ public partial class App : Application
     private Mutex? _mutex;
     private FileSystemWatcher? _showWatcher;
     private TrayIcon? _tray;
+    private ForegroundWatcher? _foreground;
     private bool _exiting;
 
     public static AppHost Host { get; private set; } = null!;
@@ -90,7 +91,11 @@ public partial class App : Application
         _tray.OpenRequested += ShowMain;
         _tray.ExitRequested += ExitApp;
         _tray.EmergencyRequested += () => Emergency(fromTray: true);
-        Host.ProfileSwitched += p => _tray?.ShowBalloon("Perfil", p.Name);
+        Host.ProfileSwitched += p => _tray?.ShowBalloon("Perfil", Host.AutoApp is { } app ? $"{p.Name} (automático: {app})" : p.Name);
+
+        _foreground = new ForegroundWatcher();
+        _foreground.Changed += Host.OnForegroundApp;
+        if (_foreground.Current is { } exe) Host.OnForegroundApp(exe);
 
         Hotkeys.Register(() => Emergency(fromTray: true));
         WatchShowRequests();
@@ -156,6 +161,8 @@ public partial class App : Application
             Hotkeys.Unregister();
             _showWatcher?.Dispose();
             _tray?.Dispose();
+            _foreground?.Dispose();
+            _foreground = null;
             _tray = null;
             Host?.Dispose();
             _mutex?.ReleaseMutex();

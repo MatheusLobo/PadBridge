@@ -30,6 +30,8 @@ public sealed class Profile
     public List<Layer> Layers { get; set; } = new();
     public int HoldMs { get; set; } = 300;
     public int DoubleTapMs { get; set; } = 250;
+    /// <summary>Programas (nome do .exe, ex.: "cemu.exe") que ativam este perfil sozinhos quando ficam em primeiro plano.</summary>
+    public List<string> Apps { get; set; } = new();
 
     public StickSettings StickFor(string slot) =>
         Sticks.TryGetValue(slot, out var s) ? s : new StickSettings();

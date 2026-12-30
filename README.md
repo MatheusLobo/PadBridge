@@ -32,6 +32,10 @@ O modo **Teclado e mídia** funciona sem ViGEmBus e sem HidHide.
 4. Se um botão extra (L4, R4, borboletas L5/R5) aparecer como "não detectado neste modo", abra o editor dele e use **Trocar botão físico**: aperte o botão no controle e o app aprende qual entrada usar.
 5. Marque **Iniciar com o Windows**. O Windows pede permissão de administrador **uma vez**. Depois disso o app sobe no logon, direto na bandeja, sem perguntar de novo.
 
+### Perfil automático por jogo
+
+Clique em **Programas**, ao lado do perfil, e adicione os jogos ou programas que devem usar esse perfil. Dá para escolher entre os programas abertos, digitar o nome do `.exe` ou procurar o arquivo. Quando um deles fica em primeiro plano, o PadBridge troca de perfil sozinho e mostra um selo "Automático". Ao sair dele, volta o perfil que você escolheu à mão. Cada programa pertence a um único perfil, e a troca automática pode ser desligada na mesma tela.
+
 ### Se o controle sumir (ficar preso oculto no HidHide)
 
 O app restaura o controle sozinho ao fechar, ao mudar para o modo teclado e na próxima abertura se ele tiver sido fechado à força. Se mesmo assim precisar:

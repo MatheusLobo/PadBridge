@@ -235,6 +235,7 @@ public partial class MainWindow : FluentWindow
         };
 
         SaveButton.Click += (_, _) => _host.SaveActiveProfile();
+        AppsButton.Click += (_, _) => AppsWindow.Show(this, _host);
         NewButton.Click += (_, _) =>
         {
             var name = PromptWindow.Ask(this, "Novo perfil", "Nome do perfil (começa como cópia do atual)", _host.ActiveProfile.Name + " cópia");
@@ -298,6 +299,11 @@ public partial class MainWindow : FluentWindow
             ProfileCombo.SelectedItem = _host.ActiveProfile;
             SaveButton.Appearance = _host.ProfileDirty ? ControlAppearance.Primary : ControlAppearance.Secondary;
             DeleteButton.IsEnabled = _host.Profiles.Count > 1;
+            int apps = _host.ActiveProfile.Apps.Count;
+            AppsButton.Content = apps == 0 ? "Programas" : $"Programas ({apps})";
+            AutoHint.Visibility = _host.AutoApp is null ? Visibility.Collapsed : Visibility.Visible;
+            AutoHintText.Text = _host.AutoApp is { } autoApp ? $"Automático: {autoApp}" : "";
+            AutoHint.ToolTip = _host.AutoApp is null ? null : $"Perfil ativado por {_host.AutoApp}. Ao sair dele, volta \"{_host.ManualProfile.Name}\".";
 
             OutputCombo.Items.Clear();
             foreach (var (mode, label) in UiText.OutputModes)

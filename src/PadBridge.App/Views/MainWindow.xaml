@@ -28,7 +28,7 @@
             </Grid.ColumnDefinitions>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock Text="Controle" VerticalAlignment="Center" Margin="0,0,8,0" Opacity="0.8" />
-                <ComboBox x:Name="DeviceCombo" Width="300" />
+                <ComboBox x:Name="DeviceCombo" Width="250" />
                 <Border x:Name="BatteryPill" Margin="10,0,0,0" Padding="10,4" CornerRadius="12" Background="#14FFFFFF" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal">
                         <ui:SymbolIcon x:Name="BatteryBolt" Symbol="Flash24" Filled="True" FontSize="14" Foreground="#FACC15" Margin="0,0,4,0" Visibility="Collapsed" />
@@ -37,11 +37,19 @@
                 </Border>
             </StackPanel>
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <Border x:Name="AutoHint" Visibility="Collapsed" Margin="0,0,10,0" Padding="8,3" CornerRadius="10" Background="#2622D3EE" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <ui:SymbolIcon Symbol="Flash24" FontSize="13" Foreground="{StaticResource PadAccent}" Margin="0,0,4,0" />
+                        <TextBlock x:Name="AutoHintText" FontSize="12" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Border>
                 <TextBlock Text="Perfil" VerticalAlignment="Center" Margin="0,0,8,0" Opacity="0.8" />
                 <ComboBox x:Name="ProfileCombo" Width="200" DisplayMemberPath="Name" />
                 <ui:Button x:Name="SaveButton" Content="Salvar" Margin="6,0,0,0" Icon="{ui:SymbolIcon Save24}" />
                 <ui:Button x:Name="NewButton" Content="Novo" Margin="6,0,0,0" Icon="{ui:SymbolIcon Add24}" />
                 <ui:Button x:Name="DeleteButton" Content="Excluir" Margin="6,0,0,0" Icon="{ui:SymbolIcon Delete24}" />
+                <ui:Button x:Name="AppsButton" Content="Programas" Margin="6,0,0,0" Icon="{ui:SymbolIcon AppsList24}"
+                           ToolTip="Programas e jogos que ativam este perfil sozinhos" />
                 <TextBlock Text="Saída" VerticalAlignment="Center" Margin="18,0,8,0" Opacity="0.8" />
                 <ComboBox x:Name="OutputCombo" Width="200" />
             </StackPanel>

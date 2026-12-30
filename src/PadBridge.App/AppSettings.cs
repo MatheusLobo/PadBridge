@@ -16,6 +16,8 @@ public sealed class AppSettings
     /// <summary>Intervalo da leitura de bateria (15–30 s), fora do loop de input.</summary>
     public int BatteryIntervalSeconds { get; set; } = 20;
     public bool ShowDiagnostics { get; set; }
+    /// <summary>Trocar de perfil sozinho conforme o programa em primeiro plano (lista "Apps" de cada perfil).</summary>
+    public bool AutoProfiles { get; set; } = true;
     /// <summary>Hints extras do SDL3 (avançado, para testar controles). Ex.: "SDL_JOYSTICK_HIDAPI_XBOX": "1".</summary>
     public Dictionary<string, string> SdlHints { get; set; } = new();
     /// <summary>Porta do servidor DSU (Cemuhook) no modo Switch Pro + giroscópio.</summary>
