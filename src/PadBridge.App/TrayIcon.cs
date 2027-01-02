@@ -19,6 +19,8 @@ public sealed class TrayIcon : IDisposable
     public event Action? OpenRequested;
     public event Action? ExitRequested;
     public event Action? EmergencyRequested;
+    public event Action? UpdatesRequested;
+    private Action? _balloonClick;
 
     public TrayIcon(AppHost host)
     {
@@ -26,13 +28,19 @@ public sealed class TrayIcon : IDisposable
         _icon = new WinForms.NotifyIcon { ContextMenuStrip = _menu, Visible = true };
         _icon.MouseClick += (_, e) => { if (e.Button == WinForms.MouseButtons.Left) OpenRequested?.Invoke(); };
         _menu.Opening += (_, _) => BuildMenu();
+        _icon.BalloonTipClicked += (_, _) => { var a = _balloonClick; _balloonClick = null; a?.Invoke(); };
+        _icon.BalloonTipClosed += (_, _) => _balloonClick = null;
         BuildMenu();
         _host.StateChanged += () => System.Windows.Application.Current?.Dispatcher.BeginInvoke(Refresh);
         Refresh();
     }
 
-    public void ShowBalloon(string title, string text) =>
-        _icon.ShowBalloonTip(2000, title, text, WinForms.ToolTipIcon.None);
+    /// <summary>Aviso rápido na bandeja; <paramref name="onClick"/> roda se o usuário clicar nele.</summary>
+    public void ShowBalloon(string title, string text, Action? onClick = null)
+    {
+        _balloonClick = onClick;
+        _icon.ShowBalloonTip(onClick is null ? 2000 : 8000, title, text, WinForms.ToolTipIcon.None);
+    }
 
     private void Refresh()
     {
@@ -132,6 +140,8 @@ public sealed class TrayIcon : IDisposable
 
         _menu.Items.Add(new WinForms.ToolStripSeparator());
         _menu.Items.Add($"Restaurar controle (emergência)   {Hotkeys.Description}", null, (_, _) => EmergencyRequested?.Invoke());
+        int updates = _host.Updates.AvailableCount;
+        _menu.Items.Add(updates > 0 ? $"Atualizações ({updates})…" : "Atualizações…", null, (_, _) => UpdatesRequested?.Invoke());
         _menu.Items.Add(new WinForms.ToolStripSeparator());
         _menu.Items.Add("Sair", null, (_, _) => ExitRequested?.Invoke());
     }

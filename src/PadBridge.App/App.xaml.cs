@@ -15,6 +15,7 @@ public partial class App : Application
     private TrayIcon? _tray;
     private ForegroundWatcher? _foreground;
     private bool _exiting;
+    private DispatcherTimer? _updateTimer;
 
     public static AppHost Host { get; private set; } = null!;
     public new static App Current => (App)Application.Current;
@@ -23,6 +24,18 @@ public partial class App : Application
     {
         base.OnStartup(e);
         var args = e.Args;
+
+        // --wait <pid>: reinício pelo próprio app; espera a instância anterior fechar.
+        int waitIdx = Array.IndexOf(args, "--wait");
+        if (waitIdx >= 0 && waitIdx + 1 < args.Length && int.TryParse(args[waitIdx + 1], out var oldPid)) WaitForExit(oldPid, 15000);
+
+        // --uninstall: chamado pelo desinstalador. Fecha o app, mostra o controle e remove a inicialização.
+        if (args.Contains("--uninstall"))
+        {
+            RunUninstall();
+            Shutdown();
+            return;
+        }
 
         // --rescue: só restaura o controle (útil num atalho de emergência) e sai.
         if (args.Contains("--rescue"))
@@ -91,6 +104,7 @@ public partial class App : Application
         _tray.OpenRequested += ShowMain;
         _tray.ExitRequested += ExitApp;
         _tray.EmergencyRequested += () => Emergency(fromTray: true);
+        _tray.UpdatesRequested += () => Views.UpdatesWindow.Open(MainWindow);
         Host.ProfileSwitched += p => _tray?.ShowBalloon("Perfil", Host.AutoApp is { } app ? $"{p.Name} (automático: {app})" : p.Name);
 
         _foreground = new ForegroundWatcher();
@@ -103,6 +117,82 @@ public partial class App : Application
         bool pending = File.Exists(AppPaths.ShowRequest);
         if (pending) TryDelete(AppPaths.ShowRequest);
         if (pending || !(tray && Host.Settings.StartMinimized)) ShowMain();
+
+        // Instalado ou movido para outra pasta: a tarefa de inicialização passa a apontar para este exe.
+        if (StartupTask.IsElevated && StartupTask.Exists()) StartupTask.EnsurePointsHere();
+
+        // Primeira vez sem ViGEmBus ou HidHide: oferece instalar (uma vez só).
+        if ((!Host.Pad.IsAvailable || !Host.HidHide.IsInstalled) && !Host.Settings.DepsPromptShown)
+        {
+            Host.Settings.DepsPromptShown = true;
+            Host.SaveSettings();
+            Views.UpdatesWindow.Open(MainWindow);
+        }
+
+        StartUpdateChecks();
+    }
+
+    /// <summary>Procura atualizações 30 s depois de abrir e, com o app aberto, uma vez por dia.</summary>
+    private void StartUpdateChecks()
+    {
+        _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        _updateTimer.Tick += async (_, _) =>
+        {
+            _updateTimer.Interval = TimeSpan.FromHours(1);
+            var s = Host.Settings;
+            if (!s.AutoCheckUpdates || (s.LastUpdateCheck is { } last && DateTime.Now - last < TimeSpan.FromHours(24))) return;
+            s.LastUpdateCheck = DateTime.Now;
+            Host.SaveSettings();
+            await Host.Updates.CheckAsync();
+
+            var available = Host.Updates.Last.Where(c => c.HasUpdate).ToList();
+            if (available.Count == 0) return;
+            var notice = string.Join(", ", available.Select(c => $"{c.Name} {c.Latest}"));
+            if (notice == s.LastUpdateNotice) return; // já avisou destas versões
+            s.LastUpdateNotice = notice;
+            Host.SaveSettings();
+            _tray?.ShowBalloon("Atualização disponível", notice + ". Clique para ver.", () => Views.UpdatesWindow.Open(MainWindow));
+        };
+        _updateTimer.Start();
+    }
+
+    /// <summary>Fecha e abre o app de novo (ex.: depois de instalar um driver).</summary>
+    public void Restart()
+    {
+        try
+        {
+            // Sem UseShellExecute, a nova instância herda a mesma permissão (admin) desta.
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(StartupTask.ExePath, $"--wait {Environment.ProcessId}")
+            {
+                UseShellExecute = false,
+            });
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Não foi possível reiniciar", ex);
+            return;
+        }
+        ExitApp();
+    }
+
+    private static void RunUninstall()
+    {
+        int self = Environment.ProcessId;
+        foreach (var p in System.Diagnostics.Process.GetProcessesByName("PadBridge"))
+        {
+            try { if (p.Id != self) { p.Kill(); p.WaitForExit(5000); } }
+            catch (Exception ex) { Log.Warn("Não foi possível fechar o PadBridge: " + ex.Message); }
+            finally { p.Dispose(); }
+        }
+        try
+        {
+            // Desfaz só o que o PadBridge ocultou (não mexe em outros apps que usam o HidHide).
+            var hid = new HidHideService();
+            if (hid.IsInstalled) hid.RecoverIfNeeded();
+        }
+        catch (Exception ex) { Log.Error("Desinstalação: HidHide", ex); }
+        if (StartupTask.Exists()) StartupTask.Delete();
+        Log.Info("PadBridge desinstalado: controle restaurado e inicialização removida.");
     }
 
     public void ShowMain()
@@ -158,6 +248,7 @@ public partial class App : Application
     {
         try
         {
+            _updateTimer?.Stop();
             Hotkeys.Unregister();
             _showWatcher?.Dispose();
             _tray?.Dispose();
@@ -244,12 +335,12 @@ public partial class App : Application
         try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
-    private static void WaitForExit(int pid)
+    private static void WaitForExit(int pid, int timeoutMs = 5000)
     {
         try
         {
             using var p = System.Diagnostics.Process.GetProcessById(pid);
-            p.WaitForExit(5000);
+            p.WaitForExit(timeoutMs);
         }
         catch (ArgumentException) { }
     }

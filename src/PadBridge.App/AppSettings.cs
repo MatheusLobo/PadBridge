@@ -9,6 +9,13 @@ public sealed class AppSettings
     public string? LastDeviceKey { get; set; }
     public string? ActiveProfile { get; set; }
     public bool Vibration { get; set; } = true;
+    /// <summary>Procurar atualizações do app e das dependências uma vez por dia.</summary>
+    public bool AutoCheckUpdates { get; set; } = true;
+    public DateTime? LastUpdateCheck { get; set; }
+    /// <summary>Versões já avisadas na bandeja (para não repetir o mesmo aviso todo dia).</summary>
+    public string? LastUpdateNotice { get; set; }
+    /// <summary>Já mostrou, uma vez, a tela de instalar ViGEmBus/HidHide que estavam faltando.</summary>
+    public bool DepsPromptShown { get; set; }
     /// <summary>Ocultar o controle físico (HidHide) nos modos de controle virtual.</summary>
     public bool HidHideEnabled { get; set; } = true;
     /// <summary>Ao iniciar com o Windows, ficar só na bandeja.</summary>

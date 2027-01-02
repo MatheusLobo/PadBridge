@@ -31,6 +31,7 @@ public sealed class AppHost : IDisposable
     public HidHideService HidHide { get; } = new();
     public BatteryTracker Battery { get; } = new();
     public DsuServer Dsu { get; } = new();
+    public Updates Updates { get; } = new();
 
     public List<Profile> Profiles { get; private set; } = new();
     public Profile ActiveProfile { get; private set; } = DefaultProfiles.X360Padrao();
@@ -207,6 +208,16 @@ public sealed class AppHost : IDisposable
         Settings.HidHideEnabled = enabled;
         SaveSettings();
         ApplyOutputMode();
+    }
+
+    /// <summary>Antes de instalar ViGEmBus/HidHide: solta o controle virtual e mostra o físico, para o instalador trocar o driver.</summary>
+    public void PrepareForDriverInstall()
+    {
+        Engine.ReleaseAll();
+        Pad.Disconnect();
+        Dsu.Stop();
+        HidHide.Release();
+        RaiseChanged();
     }
 
     /// <summary>Botão/atalho de emergência: mostra o controle físico de volta, aconteça o que acontecer.</summary>

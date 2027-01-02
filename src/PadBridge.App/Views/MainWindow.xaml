@@ -102,6 +102,8 @@
         <!-- Rodapé -->
         <DockPanel Grid.Row="4" Margin="16,4,16,14">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <ui:Button x:Name="UpdatesButton" Content="Atualizações" Margin="0,0,6,0" Icon="{ui:SymbolIcon ArrowSync24}"
+                           ToolTip="Atualizar o PadBridge, o .NET, o ViGEmBus e o HidHide" />
                 <ui:Button x:Name="DefaultsButton" Content="Padrões" Margin="0,0,6,0" Icon="{ui:SymbolIcon ArrowReset24}" />
                 <ui:Button x:Name="EmergencyButton" Content="Restaurar controle" Appearance="Danger" Icon="{ui:SymbolIcon ShieldDismiss24}" />
             </StackPanel>

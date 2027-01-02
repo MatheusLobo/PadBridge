@@ -57,6 +57,7 @@ public partial class MainWindow : FluentWindow
         RefreshAll();
 
         _host.StateChanged += OnHostChanged;
+        _host.Updates.Changed += OnHostChanged;
         _timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
         _timer.Tick += (_, _) => UpdateLive();
         _timer.Start();
@@ -67,6 +68,7 @@ public partial class MainWindow : FluentWindow
             _calTimer?.Stop();
             if (_sensSaveTimer?.IsEnabled == true) { _sensSaveTimer.Stop(); _host.SetGyroSensitivity((float)_sensitivity!.Value, save: true); }
             _host.StateChanged -= OnHostChanged;
+            _host.Updates.Changed -= OnHostChanged;
         };
     }
 
@@ -373,6 +375,7 @@ public partial class MainWindow : FluentWindow
                 _host.ResetActiveProfileBindings();
         };
         EmergencyButton.Click += (_, _) => App.Current.Emergency(fromTray: false);
+        UpdatesButton.Click += (_, _) => UpdatesWindow.Open(this);
         EmergencyButton.ToolTip = $"Mostra o controle físico de novo (desliga o HidHide). Atalho: {Hotkeys.Description}";
         BannerButton.Click += (_, _) => _bannerAction?.Invoke();
 
@@ -417,6 +420,9 @@ public partial class MainWindow : FluentWindow
             ProfileCombo.SelectedItem = _host.ActiveProfile;
             SaveButton.Appearance = _host.ProfileDirty ? ControlAppearance.Primary : ControlAppearance.Secondary;
             DeleteButton.IsEnabled = _host.Profiles.Count > 1;
+            int updates = _host.Updates.AvailableCount;
+            UpdatesButton.Content = updates > 0 ? $"Atualizações ({updates})" : "Atualizações";
+            UpdatesButton.Appearance = updates > 0 ? ControlAppearance.Primary : ControlAppearance.Secondary;
             int apps = _host.ActiveProfile.Apps.Count;
             AppsButton.Content = apps == 0 ? "Programas" : $"Programas ({apps})";
             AutoHint.Visibility = _host.AutoApp is null ? Visibility.Collapsed : Visibility.Visible;
@@ -519,8 +525,8 @@ public partial class MainWindow : FluentWindow
         else if (!_host.Pad.IsAvailable)
         {
             Set(BannerBad, SymbolRegular.ShieldError24, (_host.Pad.UnavailableReason ?? "ViGEmBus indisponível.") + " Sem ele não há controle virtual.");
-            action = "Baixar ViGEmBus";
-            _bannerAction = () => OpenUrl("https://github.com/nefarius/ViGEmBus/releases");
+            action = "Instalar ViGEmBus";
+            _bannerAction = () => UpdatesWindow.Open(this);
         }
         else if (mode == OutputMode.SwitchDsu && _host.Dsu.Error is { } dsuError)
         {
@@ -536,8 +542,8 @@ public partial class MainWindow : FluentWindow
         {
             case CloakStatus.NotInstalled:
                 Set(BannerWarn, SymbolRegular.ShieldError24, "HidHide não instalado: os jogos podem ver dois controles.");
-                action = "Baixar HidHide";
-                _bannerAction = () => OpenUrl("https://github.com/nefarius/HidHide/releases");
+                action = "Instalar HidHide";
+                _bannerAction = () => UpdatesWindow.Open(this);
                 break;
             case CloakStatus.NeedsAdmin:
                 Set(BannerWarn, SymbolRegular.ShieldKeyhole24, "Para ocultar o controle físico, o PadBridge precisa de permissão de administrador uma vez.");
@@ -819,9 +825,6 @@ public partial class MainWindow : FluentWindow
         _startupTaskExists = StartupTask.Exists();
         RefreshAll();
     }
-
-    private static void OpenUrl(string url) =>
-        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
 
     private static Brush Frozen(Color c)
     {

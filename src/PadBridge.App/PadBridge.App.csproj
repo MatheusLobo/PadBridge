@@ -22,6 +22,10 @@
     <PackageReference Include="WPF-UI" Version="4.3.0" />
   </ItemGroup>
   <ItemGroup>
+    <!-- O app precisa saber se foi publicado com o .NET embutido (então não oferece atualizar o runtime). -->
+    <AssemblyMetadata Include="SelfContained" Value="$(SelfContained)" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\PadBridge.Core\PadBridge.Core.csproj" />
     <ProjectReference Include="..\PadBridge.Input\PadBridge.Input.csproj" />
     <ProjectReference Include="..\PadBridge.Mapping\PadBridge.Mapping.csproj" />

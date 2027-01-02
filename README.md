@@ -11,12 +11,36 @@ Mapeador de controle leve para Windows 11, inspirado no Xpadder, que fica na ban
 
 > Status: 0.3. Testado até agora com o 8BitDo Ultimate 2 Wireless. Pelo **Bluetooth**, o app recebe L4/R4, as borboletas L5/R5 e o giroscópio. Pelo dongle 2.4G (modo Xbox), o controle só envia os botões padrão.
 
+## Instalação
+
+Baixe o **`PadBridge-Setup.exe`** na [página de versões](https://github.com/MatheusLobo/PadBridge/releases/latest) e rode. O instalador:
+
+- instala o PadBridge e, se faltar, baixa e instala o **.NET Desktop Runtime 10** (link oficial da Microsoft);
+- na primeira vez que o app abre sem **ViGEmBus** ou **HidHide**, a tela **Atualizações** oferece instalar os dois;
+- ao desinstalar, devolve o controle físico e remove a inicialização com o Windows.
+
+Como o instalador não tem assinatura digital paga, o Windows pode mostrar "O Windows protegeu o computador". Clique em **Mais informações → Executar assim mesmo**.
+
+Prefere sem instalar? Use um dos zips: `PadBridge-win-x64.zip` (precisa do .NET Desktop Runtime 10) ou `PadBridge-win-x64-autocontido.zip` (já traz o .NET).
+
+### Atualizações
+
+Botão **Atualizações** no rodapé da janela ou no menu da bandeja. O app procura sozinho uma vez por dia (dá para desligar) e mostra, para cada item, a versão instalada e a mais nova:
+
+| Item | De onde vem | Como é conferido |
+|---|---|---|
+| PadBridge | Releases deste repositório | Hash SHA-256 publicado pelo GitHub. Instalado pelo setup, atualiza em silêncio e reabre; na versão zip, abre a página de download. |
+| .NET Desktop Runtime | Microsoft | Hash SHA-512 publicado pela Microsoft e assinatura digital da Microsoft |
+| ViGEmBus e HidHide | Releases da Nefarius no GitHub | Assinatura digital da Nefarius Software Solutions |
+
+Se algo não confere, nada é instalado. Antes de instalar um driver, o app solta o controle virtual e mostra o físico; depois é só clicar em **Reiniciar o PadBridge**.
+
 ## Pré-requisitos
 
 | O quê | Para quê | Link |
 |---|---|---|
 | Windows 10/11 x64 | — | — |
-| [.NET Desktop Runtime 10](https://dotnet.microsoft.com/download/dotnet/10.0) | Só se usar o `.exe` normal. O autocontido não precisa. | — |
+| [.NET Desktop Runtime 10](https://dotnet.microsoft.com/download/dotnet/10.0) | O instalador cuida disso. No zip normal, instale à mão; o autocontido não precisa. | — |
 | **ViGEmBus 1.22** | Controle virtual (X360/DS4) | https://github.com/nefarius/ViGEmBus/releases |
 | **HidHide 1.2 ou superior** | Ocultar o controle físico | https://github.com/nefarius/HidHide/releases |
 

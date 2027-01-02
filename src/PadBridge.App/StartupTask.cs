@@ -88,6 +88,16 @@ public static class StartupTask
         }
     }
 
+    /// <summary>Se a tarefa aponta para outro exe (app instalado ou movido), recria apontando para este.</summary>
+    public static void EnsurePointsHere()
+    {
+        var (ok, xml) = Schtasks($"/Query /TN \"{TaskName}\" /XML");
+        if (!ok) return;
+        if (xml.Contains(SecurityElement.Escape(ExePath), StringComparison.OrdinalIgnoreCase)) return;
+        Log.Info("A tarefa de inicialização apontava para outro exe; atualizando.");
+        Create();
+    }
+
     public static bool Delete()
     {
         var (ok, output) = Schtasks($"/Delete /TN \"{TaskName}\" /F");
