@@ -111,8 +111,9 @@ begin
       DownloadPage.Download;
       DotNetDownloaded := True;
     except
-      Result := 'Não foi possível baixar o .NET Desktop Runtime 10: ' + GetExceptionMessage +
-        #13#10 + 'Instale manualmente em https://dotnet.microsoft.com/download/dotnet/10.0 e rode o instalador de novo.';
+      // (uma linha não pode começar com "#": o pré-processador do Inno acha que é um comando)
+      Result := 'Não foi possível baixar o .NET Desktop Runtime 10: ' + GetExceptionMessage + #13#10 +
+        'Instale manualmente em https://dotnet.microsoft.com/download/dotnet/10.0 e rode o instalador de novo.';
     end;
   finally
     DownloadPage.Hide;
